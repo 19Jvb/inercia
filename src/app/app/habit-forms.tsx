@@ -9,12 +9,13 @@ import {
   use,
   useActionState,
   useId,
+  useLayoutEffect,
   useOptimistic,
   useRef,
   useState,
   useTransition,
 } from "react";
-import { cellClass, ChainLink, dayButtonClass, HabitStats, HeatmapRowLabels } from "@/app/habit-look";
+import { cellClass, StretchLink, dayButtonClass, DayFill, HabitStats, HeatmapRowLabels } from "@/app/habit-look";
 import { Spinner } from "@/app/spinner";
 import { buttonBase, focusRing, inputClass, pressable, primaryButton, secondaryButton } from "@/app/ui";
 import { GENERIC_ERROR } from "@/lib/auth";
@@ -36,7 +37,7 @@ function focusHeading() {
 }
 
 const dangerButton = `${buttonBase} text-sm bg-red-700 text-white hover:bg-red-800`;
-const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-neutral-400 bg-white text-neutral-900 hover:bg-neutral-100 ${pressable} ${focusRing}`;
+const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-[3px] border border-tinta/40 bg-white text-tinta hover:bg-tiza ${pressable} ${focusRing}`;
 
 export type Habit = { id: string; name: string; color: string };
 type WeekDay = { day: string; label: string; initial: string; date: number };
@@ -76,15 +77,22 @@ export function ErrorMessage({ id, error }: { id: string; error: string | null }
 }
 
 // A habit deleted in another tab takes its row (and any error shown in it) away when /app revalidates:
-// its message is shown above the list instead.
-const ListNotice = createContext<(error: string | null) => void>(() => {});
+// its message is shown above the list instead. `enteringRef` is set when the sample data has just been loaded: the
+// rows that mount next come in one after another, and then it is cleared (this layout effect runs after theirs).
+type List = { notify: (error: string | null) => void; enteringRef: { current: boolean } };
+const ListNotice = createContext<List>({ notify: () => {}, enteringRef: { current: false } });
 
 export function HabitListNotice({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null);
+  const enteringRef = useRef(false);
   const id = useId();
 
+  useLayoutEffect(() => {
+    if (enteringRef.current && document.querySelector("li[data-habit]")) enteringRef.current = false;
+  });
+
   return (
-    <ListNotice value={setNotice}>
+    <ListNotice value={{ notify: setNotice, enteringRef }}>
       <ErrorMessage id={id} error={notice} />
       {children}
     </ListNotice>
@@ -103,8 +111,8 @@ export function NewHabitForm() {
   const id = useId();
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-6">
-      <h2 id={`${id}-heading`} className="text-lg font-semibold text-neutral-900">
+    <section aria-labelledby={`${id}-heading`} className="rounded-sm border border-tinta/15 bg-white p-4 sm:p-6">
+      <h2 id={`${id}-heading`} className="text-lg font-semibold text-tinta">
         Nuevo hábito
       </h2>
       <form action={submit} className="mt-4 flex flex-col gap-4">
@@ -131,14 +139,14 @@ export function NewHabitForm() {
             {COLOR_IDS.map((color) => (
               <label
                 key={color}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-300 px-2.5 text-sm has-checked:border-neutral-900 has-checked:bg-neutral-100"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[3px] border border-tinta/25 px-2.5 text-sm has-checked:border-tinta has-checked:bg-tiza"
               >
                 <input
                   type="radio"
                   name="color"
                   value={color}
                   defaultChecked={color === state.color}
-                  className={`size-4 accent-emerald-700 ${focusRing}`}
+                  className={`size-4 accent-pista-azul ${focusRing}`}
                 />
                 <span aria-hidden="true" className={`size-4 rounded-full ${HABIT_COLORS[color].swatch}`} />
                 {HABIT_COLORS[color].label}
@@ -157,9 +165,15 @@ export function NewHabitForm() {
 
 // Only rendered with 0 habits: on success the revalidated list replaces it, so focus goes to the h1.
 export function LoadSampleForm() {
+  const { enteringRef } = use(ListNotice);
   const [error, submit, pending] = useActionState(async (): Promise<string | null> => {
+    // Set before the action: the revalidated list may arrive before it returns.
+    enteringRef.current = true;
     const result = await loadSampleAction();
-    if (!result.ok) return result.error;
+    if (!result.ok) {
+      enteringRef.current = false;
+      return result.error;
+    }
     focusHeading();
     return null;
   }, null);
@@ -251,12 +265,12 @@ function Heatmap({ habit, marked, today }: { habit: Habit; marked: string[]; tod
               data-done={cell.done}
               data-future={cell.future || undefined}
               data-today={cell.day === today || undefined}
-              className={`${cellClass(cell.done, cell.future, habit.color)} ${cell.day === today ? "outline-2 outline-offset-1 outline-neutral-900" : ""}`}
+              className={`${cellClass(cell.done, cell.future, habit.color)} ${cell.day === today ? "outline-2 outline-offset-1 outline-tinta" : ""}`}
             />
           ))}
         </div>
       </div>
-      <div aria-hidden="true" className="flex flex-col gap-1 text-xs text-neutral-600">
+      <div aria-hidden="true" className="flex flex-col gap-1 text-xs text-tinta/70">
         <span>Últimas 12 semanas</span>
         <span className="flex gap-3">
           {(
@@ -280,13 +294,28 @@ function Heatmap({ habit, marked, today }: { habit: Habit; marked: string[]; tod
 const toggled = (days: string[], { day, done }: { day: string; done: boolean }) =>
   done ? [...days, day] : days.filter((d) => d !== day);
 
-// The streak figure grows for a moment when the user makes it go up (Web Animations: nothing is remounted).
-function pulse(figure: HTMLElement | null) {
-  if (!figure || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
-  figure.animate([{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }], {
-    duration: 180,
-    easing: "cubic-bezier(0.23, 1, 0.32, 1)",
-  });
+// One-off movements, with Web Animations (nothing is remounted). With reduced motion nothing moves: at most it fades.
+const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// A new streak comes in. Marking or unmarking today, the daily push, brings it up from below (or down from above
+// when it falls); a day filled in afterwards only fades it in, so going through the history does not shake the figure.
+function showStreak(figure: HTMLElement | null, rise: number) {
+  if (!figure) return;
+  const frames =
+    rise === 0 || reducedMotion()
+      ? [{ opacity: 0 }, { opacity: 1 }]
+      : [
+          { opacity: 0, transform: `translateY(${rise > 0 ? "0.25em" : "-0.25em"})` },
+          { opacity: 1, transform: "none" },
+        ];
+  figure.animate(frames, { duration: 220, easing: EASE_OUT });
+}
+
+// Marking today runs its sprinter line across in one go: the push of the day.
+function runSprinterLine(line: HTMLElement | null) {
+  if (!line || reducedMotion()) return;
+  line.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 240, easing: EASE_OUT });
 }
 
 // The marks on screen (optimistic, rolled back if the action fails), the error and the streak announcement:
@@ -295,8 +324,11 @@ export function useCheckIns(habit: Habit, marked: string[], today: string) {
   const [shown, setShown] = useOptimistic(marked, toggled);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  // The last day toggled: a stretch grows out of (and shrinks back into) the neighbour that was not.
+  const [last, setLast] = useState<string | null>(null);
   const streakRef = useRef<HTMLElement>(null);
-  const notify = use(ListNotice);
+  const lineRef = useRef<HTMLSpanElement>(null);
+  const { notify } = use(ListNotice);
 
   // Only a change made by the user is announced, never the page load.
   const announce = (streak: number) => setAnnouncement(`Racha actual de ${habit.name}: ${dayCount(streak)}`);
@@ -307,9 +339,13 @@ export function useCheckIns(habit: Habit, marked: string[], today: string) {
     const before = currentStreak(shown, today);
     const after = currentStreak(toggled(shown, { day, done }), today);
     setError(null);
+    setLast(day);
     notify(null);
-    if (after !== before) announce(after);
-    if (after > before) pulse(streakRef.current);
+    if (after !== before) {
+      announce(after);
+      showStreak(streakRef.current, day === today ? after - before : 0);
+    }
+    if (day === today && done) runSprinterLine(lineRef.current);
     startTransition(async () => {
       setShown({ day, done });
       const result = await checkInAction({ habitId: habit.id, day, done });
@@ -325,40 +361,41 @@ export function useCheckIns(habit: Habit, marked: string[], today: string) {
     });
   }
 
-  return { shown, toggle, error, announcement, streakRef };
+  return { shown, toggle, error, announcement, streakRef, lineRef, last };
 }
 
 function DayButtons({ habit, days, marked }: { habit: Habit; days: WeekDay[]; marked: string[] }) {
   const today = days[days.length - 1].day;
-  const { shown, toggle, error, announcement, streakRef } = useCheckIns(habit, marked, today);
+  const { shown, toggle, error, announcement, streakRef, lineRef, last } = useCheckIns(habit, marked, today);
   const id = useId();
 
   // From 768 px: the days with their stats on the left and the heatmap on the right; stacked below that.
   return (
     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-8">
       <div className="flex flex-col gap-3">
-        {/* The chain follows the optimistic days and appears at once (no transition). */}
+        {/* The stretch of impulse follows the optimistic days. */}
         <div className="flex items-center">
           {days.map(({ day, label, initial, date }, i) => {
             const linked = i > 0 && shown.includes(day) && shown.includes(days[i - 1].day);
             const linkedRight = i < days.length - 1 && shown.includes(day) && shown.includes(days[i + 1].day);
             return (
               <Fragment key={day}>
-                {i > 0 && <ChainLink linked={linked} color={habit.color} />}
+                {i > 0 && <StretchLink linked={linked} color={habit.color} from={last === days[i - 1].day ? "right" : "left"} />}
                 <button
                   type="button"
                   data-day={day}
                   aria-pressed={shown.includes(day)}
                   onClick={() => toggle(day)}
-                  className={dayButtonClass(day === today, linked, linkedRight, habit.color)}
+                  className={dayButtonClass(linked, linkedRight)}
                 >
+                  <DayFill color={habit.color} today={day === today} lineRef={lineRef} />
                   {/* The name comes from this text, not aria-label: axe (WCAG 2.5.3) flags an aria-label that
                       does not contain the visible «J 26». Today and yesterday say so instead of an initial. */}
                   <span className="sr-only">{`${label}: ${habit.name}`}</span>
-                  <span aria-hidden="true" className="mb-1 text-xs leading-none">
+                  <span aria-hidden="true" className="relative mb-1 text-xs leading-none">
                     {i >= days.length - 2 ? label : initial}
                   </span>
-                  <span aria-hidden="true" className="text-sm leading-tight font-semibold tabular-nums">
+                  <span aria-hidden="true" className="relative text-sm leading-tight font-semibold tabular-nums">
                     {date}
                   </span>
                 </button>
@@ -377,10 +414,16 @@ function DayButtons({ habit, days, marked }: { habit: Habit; days: WeekDay[]; ma
   );
 }
 
-export function HabitItem({ habit, days, marked }: { habit: Habit; days: WeekDay[]; marked: string[] }) {
+// The time a deleted row takes to go (opacity and a slight scale, never its height) before the list closes up.
+const LEAVE_MS = 150;
+
+export function HabitItem({ habit, days, marked, index }: { habit: Habit; days: WeekDay[]; marked: string[]; index: number }) {
   const [editing, setEditing] = useState(false);
   const [deleting, startDeleting] = useTransition();
+  const [leaving, setLeaving] = useOptimistic(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const { enteringRef } = use(ListNotice);
+  const rowRef = useRef<HTMLLIElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   // Focus goes back to «Renombrar» when the inline form closes, and nowhere near a removed habit.
@@ -398,6 +441,18 @@ export function HabitItem({ habit, days, marked }: { habit: Habit; days: WeekDay
     dialogRef.current?.showModal();
   }
 
+  // Only after loading the sample data: the rows come in 40 ms apart. Never on a normal load of /app.
+  useLayoutEffect(() => {
+    if (!enteringRef.current) return;
+    const frames = reducedMotion()
+      ? [{ opacity: 0 }, { opacity: 1 }]
+      : [
+          { opacity: 0, transform: "translateY(6px)" },
+          { opacity: 1, transform: "none" },
+        ];
+    rowRef.current?.animate(frames, { duration: 200, delay: index * 40, easing: EASE_OUT, fill: "backwards" });
+  }, [enteringRef, index]);
+
   function confirmDelete() {
     startDeleting(async () => {
       const result = await deleteAction({ id: habit.id });
@@ -409,18 +464,25 @@ export function HabitItem({ habit, days, marked }: { habit: Habit; days: WeekDay
       deleted.current = true;
       dialogRef.current?.close();
       focusHeading();
+      // The action keeps the row until it returns: it leaves first, then the revalidated list drops it.
+      setLeaving(true);
+      await new Promise((done) => setTimeout(done, LEAVE_MS));
     });
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-3 sm:p-4">
+    <li
+      ref={rowRef}
+      data-habit
+      className={`flex flex-col gap-3 rounded-sm border border-tinta/15 bg-white p-3 sm:p-4 motion-safe:transition-[opacity,scale] motion-reduce:transition-opacity duration-150 ease-out ${leaving ? "opacity-0 motion-safe:scale-[0.98]" : ""}`}
+    >
       <div className="flex items-center gap-2 sm:gap-3">
         <span aria-hidden="true" className={`size-4 shrink-0 rounded-full ${habitColor(habit.color).swatch}`} />
         {editing ? (
           <RenameForm habit={habit} onDone={stopEditing} />
         ) : (
           <>
-            <span className="min-w-0 flex-1 font-medium break-words text-neutral-900">{habit.name}</span>
+            <span className="min-w-0 flex-1 font-medium break-words text-tinta">{habit.name}</span>
             <div className="flex shrink-0 gap-1 sm:gap-2">
               <button
                 type="button"
@@ -463,11 +525,11 @@ export function HabitItem({ habit, days, marked }: { habit: Habit; days: WeekDay
         onClose={() => {
           if (!deleted.current) deleteButtonRef.current?.focus();
         }}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-white p-6 shadow-xl backdrop:bg-neutral-900/50 starting:scale-97 starting:opacity-0 motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out"
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-sm bg-white p-6 shadow-xl backdrop:bg-tinta/50 starting:scale-97 starting:opacity-0 motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out"
       >
         {/* Enters with a short fade and scale from @starting-style; it closes at once. Its buttons are 48 px
             tall, so even at the 0.97 of the entry they stay at 44 px or more. */}
-        <p id={`${id}-question`} className="break-words text-neutral-900">
+        <p id={`${id}-question`} className="break-words text-tinta">
           ¿Borrar «{habit.name}»? Se perderá su historial.
         </p>
         <div className="mt-2">

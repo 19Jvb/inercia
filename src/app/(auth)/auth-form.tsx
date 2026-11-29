@@ -55,7 +55,7 @@ export function AuthForm({ mode }: { mode: "login" | "registro" }) {
             className={inputClass}
           />
           {mode === "registro" && (
-            <p id="password-hint" className="text-sm text-neutral-600">
+            <p id="password-hint" className="text-sm text-tinta/70">
               Al menos 8 caracteres.
             </p>
           )}
@@ -65,17 +65,17 @@ export function AuthForm({ mode }: { mode: "login" | "registro" }) {
             {state.error}
           </p>
         )}
-        <button type="submit" disabled={submitting || demoPending} className={`${buttonBase} w-full bg-emerald-700 text-white hover:bg-emerald-800`}>
+        <button type="submit" disabled={submitting || demoPending} className={`${buttonBase} w-full bg-pista-azul text-white hover:bg-tinta`}>
           {submitting && <Spinner />}
           {mode === "login" ? "Entrar" : "Crear cuenta"}
         </button>
       </form>
 
-      <div aria-hidden="true" className="flex items-center gap-3 text-sm text-neutral-600">
-        <span className="h-px flex-1 bg-neutral-200" />o<span className="h-px flex-1 bg-neutral-200" />
+      <div aria-hidden="true" className="flex items-center gap-3 text-sm text-tinta/70">
+        <span className="h-px flex-1 bg-tinta/15" />o<span className="h-px flex-1 bg-tinta/15" />
       </div>
 
-      <DemoForm demo={demo} disabled={submitting} className="border border-emerald-700 bg-white text-emerald-800 hover:bg-emerald-50" />
+      <DemoForm demo={demo} disabled={submitting} className="border border-pista-azul bg-white text-pista-azul hover:bg-tiza" />
     </div>
   );
 }

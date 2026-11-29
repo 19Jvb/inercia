@@ -1,18 +1,34 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-big-shoulders), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* A strong ease-out for every motion (Tailwind's `ease-out` reads it): fast start, soft landing. */
+/*
+ * The velodrome, a closed palette with no gradients: the off-white ground, the pine slats (and their grain), the blue
+ * band, the black measuring line (text and the scoreboard plates) and the red sprinter line, kept for today only.
+ * A strong ease-out for every motion (Tailwind's `ease-out` reads it): fast start, soft landing.
+ */
 @theme {
+  --color-tiza: #f7f3ea;
+  --color-lama: #e6cfa4;
+  --color-veta: #d9bc8a;
+  --color-pista-azul: #1d4ed8;
+  --color-tinta: #111111;
+  --color-esprinter: #d62828;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
   html {
     color-scheme: light;
+    scrollbar-color: var(--color-veta) var(--color-tiza);
+  }
+
+  body {
+    background-color: var(--color-tiza);
+    color: var(--color-tinta);
   }
 
   h1,
@@ -22,11 +38,11 @@
   }
 
   ::selection {
-    background-color: var(--color-emerald-200);
-    color: var(--color-emerald-950);
+    background-color: var(--color-lama);
+    color: var(--color-tinta);
   }
 
   input {
-    caret-color: var(--color-emerald-700);
+    caret-color: var(--color-pista-azul);
   }
 }

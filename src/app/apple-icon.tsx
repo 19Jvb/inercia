@@ -5,5 +5,5 @@ export const contentType = "image/png";
 
 // iOS rounds the corners itself and turns transparency black: the full square.
 export default function AppleIcon() {
-  return appIcon(size.width, "square");
+  return appIcon(size.width);
 }

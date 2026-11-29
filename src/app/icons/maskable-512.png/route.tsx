@@ -1,3 +1,3 @@
 import { appIcon } from "@/app/app-icon";
 
-export const GET = () => appIcon(512, "square");
+export const GET = () => appIcon(512);

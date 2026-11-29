@@ -69,7 +69,7 @@ export default async function HistoryPage({ params, searchParams }: Props) {
               <h1
                 id={HABITS_HEADING_ID}
                 tabIndex={-1}
-                className={`rounded font-display text-2xl font-semibold break-words text-neutral-900 sm:text-3xl ${focusRing}`}
+                className={`rounded-[3px] font-display text-3xl font-bold break-words text-tinta sm:text-4xl ${focusRing}`}
               >
                 {habit.name}
               </h1>
@@ -97,7 +97,7 @@ function MonthNav({ id, month, today }: { id: string; month: string; today: stri
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="font-display text-xl font-semibold text-neutral-900">{monthTitle(month)}</h2>
+      <h2 className="font-display text-2xl font-bold text-tinta">{monthTitle(month)}</h2>
       <nav aria-label="Meses" className="flex gap-2">
         {previous && (
           <Link href={href(previous)} className={secondaryButton}>

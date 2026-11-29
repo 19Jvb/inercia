@@ -1,30 +1,69 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { inkFocusRing } from "@/app/ui";
+
 // The brand: its colour (theme-color, manifest and icons), its one-line pitch (every page's description and the manifest) and its mark.
-export const BRAND_COLOR = "#047857";
+export const BRAND_COLOR = "#111111";
 export const BRAND_DESCRIPTION =
   "Crea tus hábitos diarios, márcalos cada día y deja que la racha te empuje. Prueba la cuenta demo sin registrarte.";
 
-// Two chain links on a 24 grid; the same drawing is the favicon (icon.svg) and the app icons (app-icon.tsx).
-export const brandLinks = (
-  <g transform="rotate(-45 12 12)">
-    <rect x="1.5" y="8" width="12" height="8" rx="4" />
-    <rect x="10.5" y="8" width="12" height="8" rx="4" />
+// A ball rolling over three banked track lines (blue band, black measuring line, red sprinter line) on a 24 grid.
+// `ink` paints the ball and the measuring line: the text colour in the page, white on the ink of the icons. The same
+// drawing is the favicon (icon.svg, written out by hand) and the app icons (app-icon.tsx).
+export const brandDrawing = (ink: string) => (
+  <g strokeWidth="2.5" strokeLinecap="round">
+    <line x1="3" y1="21" x2="21" y2="16" stroke="#1D4ED8" />
+    <line x1="3" y1="17.5" x2="21" y2="12.5" stroke={ink} />
+    <line x1="3" y1="14" x2="21" y2="9" stroke="#D62828" />
+    <circle cx="8.5" cy="7.5" r="3.5" fill={ink} />
   </g>
 );
 
 export function BrandGlyph() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1em] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5">
-      {brandLinks}
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1em] shrink-0">
+      {brandDrawing("currentColor")}
     </svg>
   );
 }
 
-// The name with its mark, as a page header (/app and the 404 pages).
-export function BrandName() {
+// The track lines painted under the header plate, from the plate down: blue band, black line, blue stayers' line and
+// the red sprinter line.
+function TrackLines() {
   return (
-    <span className="inline-flex items-center gap-2 font-display text-lg font-bold text-emerald-800">
+    <div aria-hidden="true" className="flex flex-col">
+      <span className="h-[3px] bg-pista-azul" />
+      <span className="h-[3px] bg-tinta" />
+      <span className="h-[3px] bg-pista-azul" />
+      <span className="h-[3px] bg-esprinter" />
+    </div>
+  );
+}
+
+// Every page but the landing: the scoreboard plate with the name in white and, below, the track lines. On the auth
+// pages the name is the way home; `children` is what goes on its right (the account in /app).
+export function SiteHeader({ home = false, children }: { home?: boolean; children?: ReactNode }) {
+  const brand = "inline-flex min-h-11 items-center gap-2 font-display text-2xl font-bold tracking-wide";
+  const name = (
+    <>
       <BrandGlyph />
       Inercia
-    </span>
+    </>
+  );
+
+  return (
+    <header className="bg-tinta text-white">
+      <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-3 py-1.5 sm:px-4">
+        {home ? (
+          <Link href="/" className={`${brand} rounded-[3px] px-1 focus-visible:outline-2 focus-visible:outline-offset-2 ${inkFocusRing}`}>
+            {name}
+          </Link>
+        ) : (
+          <span className={brand}>{name}</span>
+        )}
+        {children}
+      </div>
+      <TrackLines />
+    </header>
   );
 }

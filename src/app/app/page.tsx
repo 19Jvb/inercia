@@ -18,7 +18,7 @@ export const instant = false;
 export default function AppPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-3 py-8 sm:px-4">
-      <h1 id={HABITS_HEADING_ID} tabIndex={-1} className={`rounded text-2xl font-semibold text-neutral-900 ${focusRing}`}>
+      <h1 id={HABITS_HEADING_ID} tabIndex={-1} className={`rounded-[3px] text-3xl font-bold text-tinta ${focusRing}`}>
         Tus hábitos
       </h1>
       <HabitListNotice>
@@ -58,7 +58,7 @@ async function HabitList() {
   if (habits.length === 0) {
     return (
       <div className="flex flex-col items-start gap-3">
-        <p className="text-neutral-700">
+        <p className="text-tinta/80">
           Aún no tienes hábitos. Crea el primero en «Nuevo hábito».
         </p>
         <LoadSampleForm />
@@ -69,9 +69,10 @@ async function HabitList() {
   const byHabit = Map.groupBy(checkIns, (checkIn) => checkIn.habit_id);
   return (
     <ul className="flex flex-col gap-3">
-      {habits.map((habit) => (
+      {habits.map((habit, index) => (
         <HabitItem
           key={habit.id}
+          index={index}
           habit={habit}
           days={days}
           marked={(byHabit.get(habit.id) ?? []).map((checkIn) => checkIn.day)}
@@ -88,11 +89,11 @@ async function TelegramSection() {
   const bot = botUsername(process.env.TELEGRAM_BOT_USERNAME);
 
   return (
-    <section aria-labelledby={TELEGRAM_HEADING_ID} className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-6">
-      <h2 id={TELEGRAM_HEADING_ID} className="text-lg font-semibold text-neutral-900">
+    <section aria-labelledby={TELEGRAM_HEADING_ID} className="rounded-sm border border-tinta/15 bg-white p-4 sm:p-6">
+      <h2 id={TELEGRAM_HEADING_ID} className="text-lg font-semibold text-tinta">
         Telegram
       </h2>
-      {bot ? <TelegramStatus bot={bot} /> : <p className="mt-2 text-neutral-700">Telegram no está disponible ahora mismo.</p>}
+      {bot ? <TelegramStatus bot={bot} /> : <p className="mt-2 text-tinta/80">Telegram no está disponible ahora mismo.</p>}
     </section>
   );
 }

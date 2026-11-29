@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Spinner } from "@/app/spinner";
-import { buttonBase } from "@/app/ui";
+import { buttonBase, inkFocusRing } from "@/app/ui";
 import { GENERIC_ERROR } from "@/lib/auth";
 import { withFallback } from "@/lib/with-fallback";
 import { signOut } from "./actions";
@@ -17,13 +17,13 @@ export function SignOutForm() {
       <button
         type="submit"
         disabled={pending}
-        className={`${buttonBase} border border-neutral-400 bg-white text-sm whitespace-nowrap text-neutral-900 hover:bg-neutral-100`}
+        className={`${buttonBase} ${inkFocusRing} border border-white/50 text-sm whitespace-nowrap text-white hover:bg-white hover:text-tinta`}
       >
         {pending && <Spinner />}
         Cerrar sesión
       </button>
       {state && (
-        <p role="alert" className="text-sm font-medium text-red-700">
+        <p role="alert" className="text-sm font-medium text-lama">
           {state.error}
         </p>
       )}

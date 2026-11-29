@@ -3,21 +3,22 @@ import { focusRing } from "@/app/ui";
 import { habitColor } from "@/lib/habits";
 import { currentStreak, habitStats, todayNudge } from "@/lib/streak";
 
-// The look of a habit card, shared by /app and the landing preview so both draw the same chain, stats and heatmap.
+// The look of a habit card, shared by /app and the landing preview so both draw the same track, stats and heatmap.
 
-// Empty and future cells are outlined in neutral-500: 3:1 or more on white (WCAG 1.4.11).
+// Empty and future cells are outlined in 60% ink: 3:1 or more on white (WCAG 1.4.11).
 export const cellClass = (done: boolean, future: boolean, color: string) =>
-  `size-3 rounded-[3px] border ${future ? "border-dashed border-neutral-500" : done ? habitColor(color).done : "border-neutral-500"}`;
+  `size-3 rounded-[2px] border ${future ? "border-dashed border-tinta/60" : done ? habitColor(color).done : "border-tinta/60"}`;
 
-// The gap between two days. Between two marked ones it is the chain: filled in their 700 at their full height,
-// and with the corners they share squared (joinedCorners) both days read as one band, even with the 3 px gaps of
-// a phone. The gaps grow to fill a phone and stay at 8 px above. No transition: the chain changes at once.
-export function ChainLink({ linked, color }: { linked: boolean; color: string }) {
+// The gap between two days. Between two marked ones it is the stretch of impulse: filled in their 700 at their full
+// height, and with the corners they share squared (joinedCorners) both days read as one band, even with the 3 px
+// gaps of a phone. The gaps grow to fill a phone and stay at 8 px above. The band grows out of the day that was
+// already marked (`from`) and shrinks back into it.
+export function StretchLink({ linked, color, from = "left" }: { linked: boolean; color: string; from?: "left" | "right" }) {
   return (
     <span
       aria-hidden="true"
-      data-link={linked || undefined}
-      className={`flex-1 self-stretch sm:w-2 sm:flex-none ${linked ? habitColor(color).link : ""}`}
+      data-link
+      className={`flex-1 self-stretch sm:w-2 sm:flex-none ${habitColor(color).link} ${linked ? "scale-x-100" : "scale-x-0"} ${from === "left" ? "origin-left" : "origin-right"} motion-safe:transition-[scale] motion-safe:duration-180 motion-safe:ease-out`}
     />
   );
 }
@@ -26,13 +27,35 @@ export function ChainLink({ linked, color }: { linked: boolean; color: string })
 export const joinedCorners = (left: boolean, right: boolean) =>
   `${left ? "rounded-l-none" : ""} ${right ? "rounded-r-none" : ""}`;
 
-// A day button of the chain (the card's week and the history calendar): filled in the habit's 700 while pressed,
-// today outlined in black and its corners squared where it joins a neighbour.
-export const dayButtonClass = (isToday: boolean, left: boolean, right: boolean, color: string) =>
-  `flex size-11 shrink-0 flex-col items-center justify-center rounded-lg text-neutral-700 hover:bg-neutral-100 aria-pressed:text-white motion-safe:transition-[color,background-color,border-color,scale] motion-safe:duration-150 motion-safe:ease-out motion-safe:active:scale-[0.97] ${isToday ? "border-2 border-neutral-900" : "border border-neutral-500"} ${joinedCorners(left, right)} ${habitColor(color).pressed} ${focusRing}`;
+// A day of the track (the card's week and the history calendar): a pine slat with short corners, squared where it
+// joins a neighbour. Its content sits above the fill (DayFill).
+export const dayButtonClass = (left: boolean, right: boolean) =>
+  `group/day relative flex size-11 shrink-0 flex-col items-center justify-center rounded-[3px] bg-lama text-tinta/80 hover:bg-veta aria-pressed:text-white motion-safe:transition-[color,background-color,scale] motion-safe:duration-150 motion-safe:ease-out motion-safe:active:scale-[0.97] ${joinedCorners(left, right)} ${focusRing}`;
 
-// The stats and, while today is unmarked, the nudge below them: outside the <dl>, so its values stay as they are.
-// The current streak leads: display face, larger and in the habit's 700.
+// Inside a day button: the habit's colour, wiped in from the left when the day is marked, and, on today, the red
+// sprinter line, marked or not (its ref lets marking today run it again). While unmarked the fill is also transparent,
+// once it has wiped out, so nothing reads it as the slat's colour (axe does not apply clip-path). It overhangs the slat
+// by 1 px on each side, so no seam of pine shows where it meets the band of a stretch.
+export function DayFill({ color, today, lineRef }: { color: string; today: boolean; lineRef?: Ref<HTMLSpanElement> }) {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className={`absolute inset-y-0 -inset-x-px rounded-[inherit] ${habitColor(color).link} opacity-0 [clip-path:inset(0_100%_0_0)] group-aria-pressed/day:opacity-100 group-aria-pressed/day:[clip-path:inset(0)] motion-safe:[transition:clip-path_200ms_var(--ease-out),opacity_0s_200ms] motion-safe:group-aria-pressed/day:[transition:clip-path_200ms_var(--ease-out),opacity_0s]`}
+      />
+      {today && <SprinterLine lineRef={lineRef} />}
+    </>
+  );
+}
+
+// Painted just under the slat, on the card's white: it reads the same whatever the habit's colour, marked or not.
+export function SprinterLine({ lineRef }: { lineRef?: Ref<HTMLSpanElement> }) {
+  return <span ref={lineRef} aria-hidden="true" className="absolute inset-x-1 -bottom-1.5 h-[3px] origin-left bg-esprinter" />;
+}
+
+// The stats as a lap board and, while today is unmarked, the nudge below them: outside the <dl>, so its values stay
+// as they are. The current streak leads, large and in the habit's 700; the best streak and the last 30 days are
+// small slates in ink, no wider than 8rem wherever the board sits. The three figures share one baseline.
 export function HabitStats({
   marked,
   today,
@@ -50,24 +73,24 @@ export function HabitStats({
 
   return (
     <>
-      <dl className="grid grid-cols-3 gap-2 sm:gap-4">
-        {stats.map(([term, value], i) => (
-          <div key={term}>
-            <dt className="text-xs text-neutral-600">{term}</dt>
-            {i === 0 ? (
-              <dd
-                ref={streakRef}
-                className={`origin-left font-display text-2xl leading-tight font-semibold tabular-nums ${habitColor(color).streak}`}
-              >
+      <dl className="grid grid-cols-[auto_minmax(0,8rem)_minmax(0,8rem)] items-baseline-last justify-start gap-2 sm:gap-3">
+        {stats.map(([term, value], i) =>
+          i === 0 ? (
+            <div key={term} className="flex min-w-0 flex-col">
+              <dt className="text-xs text-tinta/70">{term}</dt>
+              <dd ref={streakRef} className={`font-display text-4xl leading-none font-bold tabular-nums ${habitColor(color).streak}`}>
                 {value}
               </dd>
-            ) : (
-              <dd className="font-semibold text-neutral-900 tabular-nums">{value}</dd>
-            )}
-          </div>
-        ))}
+            </div>
+          ) : (
+            <div key={term} className="flex min-w-0 flex-col rounded-[3px] bg-tinta px-2.5 py-1.5">
+              <dt className="text-[11px] leading-tight text-lama">{term}</dt>
+              <dd className="font-display text-xl leading-tight font-semibold text-white tabular-nums">{value}</dd>
+            </div>
+          ),
+        )}
       </dl>
-      {nudge && <p className="text-sm text-neutral-600">{nudge}</p>}
+      {nudge && <p className="text-sm text-tinta/70">{nudge}</p>}
     </>
   );
 }
@@ -77,7 +100,7 @@ const rowLabels = ["L", "", "X", "", "V", "", ""];
 
 export function HeatmapRowLabels() {
   return (
-    <div aria-hidden="true" className="grid grid-rows-7 gap-[3px] text-[10px] leading-3 text-neutral-600">
+    <div aria-hidden="true" className="grid grid-rows-7 gap-[3px] text-[10px] leading-3 text-tinta/70">
       {rowLabels.map((label, i) => (
         <span key={i}>{label}</span>
       ))}

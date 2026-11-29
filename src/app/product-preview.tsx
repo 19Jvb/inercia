@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { cellClass, ChainLink, HabitStats, HeatmapRowLabels, joinedCorners } from "@/app/habit-look";
+import { cellClass, StretchLink, HabitStats, HeatmapRowLabels, joinedCorners, SprinterLine } from "@/app/habit-look";
 import { addDays } from "@/lib/dates";
 import { habitColor } from "@/lib/habits";
 
@@ -34,8 +34,8 @@ const { swatch } = habitColor(COLOR);
 export function ProductPreview() {
   return (
     <div aria-hidden="true" className="mx-auto w-full max-w-xl px-4 pb-14">
-      <div className="flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-3 sm:mx-auto sm:w-fit sm:p-5">
-        <p className="flex items-center gap-3 font-medium text-neutral-900">
+      <div className="flex flex-col gap-4 rounded-sm border border-tinta/15 bg-white p-3 sm:mx-auto sm:w-fit sm:p-5">
+        <p className="flex items-center gap-3 font-medium text-tinta">
           <span className={`size-4 rounded-full ${swatch}`} />
           Leer 20 minutos
         </p>
@@ -45,19 +45,17 @@ export function ProductPreview() {
               const done = THIS_WEEK[i] === "1";
               const today = i === DAYS.length - 1;
               const linked = done && THIS_WEEK[i - 1] === "1";
-              // As the day buttons: marked in the habit's 700, today with a thicker dark outline.
-              const look = done
-                ? "border-blue-700 bg-blue-700 text-white"
-                : today
-                  ? "border-neutral-900 text-neutral-700"
-                  : "border-neutral-500 text-neutral-700";
+              // As the day buttons: marked in the habit's 700, the rest pine slats (drawn behind, so the day itself
+              // only carries a colour when it is marked) and today with its sprinter line.
+              const look = done ? "bg-blue-700 text-white" : "text-tinta/80 before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-lama";
               return (
                 <Fragment key={label}>
-                  {i > 0 && <ChainLink linked={linked} color={COLOR} />}
+                  {i > 0 && <StretchLink linked={linked} color={COLOR} />}
                   <span
-                    className={`flex size-11 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${today ? "border-2" : "border"} ${joinedCorners(linked, done && THIS_WEEK[i + 1] === "1")} ${look}`}
+                    className={`relative isolate flex size-11 shrink-0 items-center justify-center rounded-[3px] text-xs font-semibold ${joinedCorners(linked, done && THIS_WEEK[i + 1] === "1")} ${look}`}
                   >
                     {label}
+                    {today && <SprinterLine />}
                   </span>
                 </Fragment>
               );
@@ -73,7 +71,7 @@ export function ProductPreview() {
                 <span
                   key={`${w}-${d}`}
                   className={`${cellClass(day === "1", false, COLOR)} ${
-                    w === WEEKS.length - 1 && d === 6 ? "outline-2 outline-offset-1 outline-neutral-900" : ""
+                    w === WEEKS.length - 1 && d === 6 ? "outline-2 outline-offset-1 outline-tinta" : ""
                   }`}
                 />
               )),

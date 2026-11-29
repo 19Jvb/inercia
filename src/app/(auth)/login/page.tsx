@@ -7,11 +7,11 @@ export const metadata: Metadata = { title: "Entrar" };
 export default function LoginPage() {
   return (
     <>
-      <h1 className="mb-6 text-xl font-semibold text-neutral-900">Entrar</h1>
+      <h1 className="mb-6 text-3xl font-bold text-tinta">Entrar</h1>
       <AuthForm mode="login" />
-      <p className="mt-6 text-center text-sm text-neutral-700">
+      <p className="mt-6 text-center text-sm text-tinta/80">
         ¿No tienes cuenta?{" "}
-        <Link href="/registro" className="font-medium text-emerald-800 underline underline-offset-2">
+        <Link href="/registro" className="font-medium text-pista-azul underline underline-offset-2">
           Crear cuenta
         </Link>
       </p>

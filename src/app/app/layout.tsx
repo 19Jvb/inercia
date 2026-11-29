@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
-import { BrandName } from "@/app/brand-glyph";
+import { SiteHeader } from "@/app/brand-glyph";
 import { createClient } from "@/lib/supabase/server";
 import { SignOutForm } from "./sign-out-form";
 import { TimeZoneCookie } from "./time-zone-cookie";
@@ -9,15 +9,12 @@ import { TimeZoneCookie } from "./time-zone-cookie";
 // The session check lives here so every route under /app gets it.
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col bg-neutral-50">
-      <header className="border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-3 py-3 sm:px-4">
-          <BrandName />
-          <Suspense fallback={<span className="text-sm text-neutral-600">Cargando…</span>}>
-            <Account />
-          </Suspense>
-        </div>
-      </header>
+    <div className="flex flex-1 flex-col">
+      <SiteHeader>
+        <Suspense fallback={<span className="text-sm text-white/80">Cargando…</span>}>
+          <Account />
+        </Suspense>
+      </SiteHeader>
       {children}
       <TimeZoneCookie />
     </div>
@@ -36,7 +33,7 @@ async function Account() {
 
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <span className="truncate text-sm text-neutral-700">{user.email}</span>
+      <span className="truncate text-sm text-white/80">{user.email}</span>
       <SignOutForm />
     </div>
   );

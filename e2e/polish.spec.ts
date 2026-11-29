@@ -6,6 +6,7 @@ import {
   GENERIC,
   HUES,
   MADRID,
+  PALETTE,
   TRANSFORM,
   announced,
   backdrop,
@@ -27,11 +28,14 @@ import {
   mark,
   motionOutsideWhitelist,
   moving,
+  near,
   openApp,
   paint,
   prefix,
   readPreview,
+  rectOf,
   seed,
+  seenFills,
   test,
   transitionsOf,
   type Color,
@@ -56,24 +60,28 @@ const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Inerc
 const POINTS = ["Marca cada día", "Mira crecer tu racha", "Tus datos son solo tuyos"];
 
 anonymous.describe("T11 · páginas públicas", () => {
+  // T33: Big Shoulders (títulos, marca y cifras; en next/font se llama «Big Shoulders», con el eje opsz de la versión
+  // Display) y Archivo (lectura y controles) sustituyen a Bricolage Grotesque e Instrument Sans, que no se declaran.
   for (const path of ["/", "/login", "/registro"]) {
-    anonymous(`1 · ${path}: el h1 en Bricolage Grotesque, el texto y los botones en Instrument Sans (cargadas) y ninguna petición a Google Fonts`, async ({ page }) => {
+    anonymous(`1 · ${path}: el h1 y los encabezados en Big Shoulders, el texto y los botones en Archivo (cargadas), ni rastro de Bricolage ni de Instrument y ninguna petición a Google Fonts`, async ({ page }) => {
       const google = watchGoogleFonts(page);
       await page.goto(path);
       const h1 = page.getByRole("heading", { level: 1 }).first();
       await expect(h1).toBeVisible();
-      expect(await families(h1), "font-family del h1").toContain("bricolagegrotesque");
+      expect(await families(h1), "font-family del h1").toContain("bigshoulders");
       for (const h of await page.locator("h2, h3").all()) {
-        expect(await families(h), `font-family del encabezado «${await h.textContent()}»`).toContain("bricolagegrotesque");
+        expect(await families(h), `font-family del encabezado «${await h.textContent()}»`).toContain("bigshoulders");
       }
-      expect(await families(page.locator("body")), "font-family del texto (body)").toContain("instrumentsans");
-      expect(await families(page.getByRole("button").first()), "font-family de un botón").toContain("instrumentsans");
-      const loaded = await page.evaluate(async () => {
+      expect(await families(page.locator("body")), "font-family del texto (body)").toContain("archivo");
+      expect(await families(page.getByRole("button").first()), "font-family de un botón").toContain("archivo");
+      const { loaded, declared } = await page.evaluate(async () => {
         await document.fonts.ready;
-        return [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.toLowerCase().replace(/[^a-z]/g, ""));
+        const name = (f: FontFace) => f.family.toLowerCase().replace(/[^a-z]/g, "");
+        return { loaded: [...document.fonts].filter((f) => f.status === "loaded").map(name), declared: [...document.fonts].map(name) };
       });
-      expect(loaded.some((f) => f.includes("bricolagegrotesque")), `Bricolage Grotesque cargada (cargadas: ${loaded})`).toBe(true);
-      expect(loaded.some((f) => f.includes("instrumentsans")), `Instrument Sans cargada (cargadas: ${loaded})`).toBe(true);
+      expect(loaded.some((f) => f.includes("bigshoulders")), `Big Shoulders cargada (cargadas: ${loaded})`).toBe(true);
+      expect(loaded.some((f) => f.includes("archivo")), `Archivo cargada (cargadas: ${loaded})`).toBe(true);
+      expect(declared.filter((f) => /bricolage|instrument/.test(f)), "las fuentes antiguas ya no se declaran").toEqual([]);
       await page.waitForLoadState("networkidle");
       expect(google, "peticiones a fonts.googleapis.com / fonts.gstatic.com").toEqual([]);
     });
@@ -127,7 +135,7 @@ anonymous.describe("T11 · páginas públicas", () => {
             const copy = el.cloneNode(true) as Element;
             copy.querySelectorAll("dl").forEach((dl) => dl.remove());
             [...copy.querySelectorAll("*")]
-              .filter((n) => /^Marca hoy para (llegar a \d+ días|empezar tu cadena)$/.test((n.textContent ?? "").replace(/\s+/g, " ").trim()))
+              .filter((n) => /^Marca hoy (para llegar a \d+ días|y coge impulso)$/.test((n.textContent ?? "").replace(/\s+/g, " ").trim()))
               .forEach((n) => n.remove());
             return (copy.textContent ?? "").replace(/\s+/g, "");
           })(),
@@ -279,12 +287,12 @@ test.describe("T11 · /app", () => {
     return names;
   }
 
-  test("1 · /app: h1 en Bricolage Grotesque, texto en Instrument Sans, ninguna petición a Google Fonts, <link rel=icon> y el glifo junto a «Inercia»", async ({ page }) => {
+  test("1 · /app: h1 en Big Shoulders, texto en Archivo, ninguna petición a Google Fonts, <link rel=icon> y el glifo junto a «Inercia»", async ({ page }) => {
     const google = watchGoogleFonts(page);
     await openApp(page);
-    expect(await families(heading(page)), "font-family del h1").toContain("bricolagegrotesque");
-    expect(await families(page.locator("body")), "font-family del texto").toContain("instrumentsans");
-    expect(await families(button(page, "Crear")), "font-family del botón «Crear»").toContain("instrumentsans");
+    expect(await families(heading(page)), "font-family del h1").toContain("bigshoulders");
+    expect(await families(page.locator("body")), "font-family del texto").toContain("archivo");
+    expect(await families(button(page, "Crear")), "font-family del botón «Crear»").toContain("archivo");
     await page.waitForLoadState("networkidle");
     expect(google, "peticiones a Google Fonts").toEqual([]);
     const hrefs = await page.locator('link[rel~="icon"]').evaluateAll((links) => links.map((l) => new URL((l as HTMLLinkElement).href).pathname));
@@ -292,14 +300,16 @@ test.describe("T11 · /app", () => {
     await expectBrandGlyph(page);
   });
 
-  test("2 · el color del hábito recorre su cadena: el día marcado (texto blanco ≥ 4.5:1) y las celdas cumplidas van en el tono de cada hábito; no cumplido = solo borde", async ({ page, api }) => {
+  // T33: el relleno se mide en una captura (lo que se ve), y el día sin marcar es una lama (#E6CFA4), no un hueco con borde.
+  test("2 · el color del hábito recorre su cadena: el día marcado (texto blanco ≥ 4.5:1) y las celdas cumplidas van en el tono de cada hábito; no cumplido = una lama (#E6CFA4)", async ({ page, api }) => {
     const names = await seedColors(page, api, COLORS);
     const fills = new Map<Color, string>();
     for (const [i, color] of COLORS.entries()) {
       const name = names[i];
       const hoy = dayButton(page, "Hoy", name);
       await expect(hoy).toHaveAttribute("aria-pressed", "true");
-      const fill = await paint(page, await backdrop(hoy));
+      await hoy.scrollIntoViewIfNeeded();
+      const [fill] = await seenFills(page, [await rectOf(hoy)]);
       fills.set(color, fill.join(","));
       expect(inHue(fill, color), `«Hoy» marcado de ${color}: fondo ${fill} (tono ${hue(fill).toFixed(0)}°) fuera de ${HUES[color]}`).toBe(true);
 
@@ -320,17 +330,11 @@ test.describe("T11 · /app", () => {
         expect(contrast(ink, fill), `contraste del texto de «Hoy» de ${color}`).toBeGreaterThanOrEqual(4.5);
       }
 
-      // No marcado (Ayer): sin relleno de color (el mismo fondo que tiene detrás) y con borde.
+      // No marcado (Ayer): la lama sin pintar, del color de la madera, sea cual sea el del hábito.
       const ayer = dayButton(page, "Ayer", name);
       await expect(ayer).toHaveAttribute("aria-pressed", "false");
-      const empty = await paint(page, await backdrop(ayer));
-      const behind = await paint(page, await backdrop(ayer, false));
-      expect(empty, `«Ayer» sin marcar de ${color}: sin relleno`).toEqual(behind);
-      const border = await ayer.evaluate((el) => {
-        const s = getComputedStyle(el);
-        return parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== "none";
-      });
-      expect(border, `«Ayer» sin marcar de ${color}: con borde`).toBe(true);
+      const [empty] = await seenFills(page, [await rectOf(ayer)]);
+      expect(near(empty, PALETTE.lama, 4), `«Ayer» sin marcar de ${color}: la lama #E6CFA4 (se ve ${empty})`).toBe(true);
 
       // Celdas cumplidas del mapa: del tono del hábito y ≥ 3:1 contra lo que tienen detrás (WCAG 1.4.11).
       const done = heatmap(page, name).locator('[data-done="true"]');
@@ -457,14 +461,32 @@ test.describe("T11 · /app", () => {
   });
 
   // Reescrito en T11b como lista blanca (la regla de movimiento se amplía con permiso del humano, tasks/todo.md).
-  test("8 · movimiento: el relleno del día (background-color ≤ 200 ms con cubic-bezier(0.23, 1, 0.32, 1)) y en reposo nada fuera de la lista blanca de T11b", async ({ page, api }) => {
+  // T33: el relleno entra con clip-path: inset() (en el botón, en un hijo o en un ::before/::after), ya no con background-color.
+  test("8 · movimiento: el relleno del día (clip-path ≤ 200 ms con ease-out) y en reposo nada fuera de la lista blanca de T33", async ({ page, api }) => {
     const [name] = await seedColors(page, api, ["green"]);
     for (const tag of ["Hoy", "Ayer"]) {
+      const clips = await dayButton(page, tag, name).evaluate((button) => {
+        const list = (v: string) => v.split(/,(?![^(]*\))/).map((x) => x.trim());
+        const ms = (v: string) => parseFloat(v) * (v.endsWith("ms") ? 1 : 1000);
+        const found: { ms: number; curve: string }[] = [];
+        for (const el of [button, ...button.querySelectorAll("*")]) {
+          for (const pseudo of ["", "::before", "::after"]) {
+            const s = getComputedStyle(el, pseudo || null);
+            const durations = list(s.transitionDuration).map(ms);
+            const curves = list(s.transitionTimingFunction);
+            list(s.transitionProperty).forEach((p, i) => {
+              if (p === "clip-path" && durations[i % durations.length] > 0) found.push({ ms: durations[i % durations.length], curve: curves[i % curves.length] });
+            });
+          }
+        }
+        return found;
+      });
+      expect(clips.length, `«${tag}»: una transición de clip-path (no «all») en el botón, un hijo o un pseudo-elemento`).toBeGreaterThan(0);
+      for (const c of clips) {
+        expect(c.ms, `«${tag}»: duración del relleno`).toBeLessThanOrEqual(200);
+        expect([EASE_OUT, "ease-out"], `«${tag}»: curva del relleno`).toContain(c.curve);
+      }
       const all = await transitionsOf(dayButton(page, tag, name));
-      const fill = all.find((t) => t.property === "background-color");
-      expect(fill, `«${tag}»: transición del relleno (background-color, no «all»): ${JSON.stringify(all)}`).toBeDefined();
-      expect(fill!.ms, `«${tag}»: duración del relleno`).toBeLessThanOrEqual(200);
-      expect(fill!.curve, `«${tag}»: curva del relleno`).toBe(EASE_OUT);
       const press = all.filter((t) => TRANSFORM.includes(t.property));
       expect(press.length, `«${tag}»: transición de transform para el feedback al pulsar: ${JSON.stringify(all)}`).toBeGreaterThan(0);
       for (const t of press) expect(t.ms, `«${tag}»: ${t.property}`).toBeLessThanOrEqual(160);
@@ -472,18 +494,25 @@ test.describe("T11 · /app", () => {
     expect(await motionOutsideWhitelist(page), "movimiento fuera de la lista blanca").toEqual([]);
   });
 
-  test("8 · con prefers-reduced-motion: reduce, el botón de día no tiene transición ni animación", async ({ page, api }) => {
+  // T33: con reduce, como mucho opacidad (moving ya no cuenta las transiciones de solo opacidad).
+  test("8 · con prefers-reduced-motion: reduce, el botón de día (y lo que lleva dentro) no tiene más transición que la de opacidad, ni animación", async ({ page, api }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const [name] = await seedColors(page, api, ["green"]);
     for (const tag of ["Hoy", "Ayer"]) {
       const s = await dayButton(page, tag, name).evaluate((el) => {
         const c = getComputedStyle(el);
-        return { transition: c.transitionDuration, animation: c.animationName, animationDuration: c.animationDuration };
+        const list = (v: string) => v.split(",").map((x) => x.trim());
+        const durations = list(c.transitionDuration);
+        return {
+          transitions: list(c.transitionProperty).filter((p, i) => p !== "opacity" && parseFloat(durations[i % durations.length]) > 0),
+          animation: c.animationName,
+          animationDuration: c.animationDuration,
+        };
       });
-      expect(s.transition.split(",").every((d) => parseFloat(d) === 0), `«${tag}»: transition-duration ${s.transition}`).toBe(true);
+      expect(s.transitions, `«${tag}»: transiciones que no son de opacidad`).toEqual([]);
       expect(s.animation === "none" || s.animationDuration.split(",").every((d) => parseFloat(d) === 0), `«${tag}»: animación ${s.animation} ${s.animationDuration}`).toBe(true);
     }
-    expect(await moving(page, ""), "con reduce no se anima nada").toEqual([]);
+    expect(await moving(page, ""), "con reduce nada se desplaza ni escala").toEqual([]);
   });
 
   test("T06-r2 · renombrar un hábito ya borrado: el foco nunca pasa por <body> y acaba en el h1", async ({ page, api }) => {

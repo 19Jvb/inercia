@@ -19,8 +19,8 @@ describe("palette", () => {
 
   it("writes every class literally, in the color it belongs to (Tailwind only sees full class names)", () => {
     for (const id of COLOR_IDS) {
-      const { swatch, pressed, done } = HABIT_COLORS[id];
-      for (const cls of `${swatch} ${pressed} ${done}`.split(" ")) expect(cls).toContain(`-${id}-`);
+      const { swatch, done, streak, link } = HABIT_COLORS[id];
+      for (const cls of `${swatch} ${done} ${streak} ${link}`.split(" ")) expect(cls).toContain(`-${id}-`);
     }
   });
 });

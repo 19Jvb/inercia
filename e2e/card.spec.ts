@@ -9,7 +9,6 @@ import {
   MADRID,
   TRANSFORM,
   announced,
-  backdrop,
   button,
   cleanUp,
   contrast,
@@ -24,7 +23,6 @@ import {
   hue,
   inHue,
   item,
-  luminance,
   mark,
   marked,
   moving,
@@ -68,20 +66,6 @@ async function seedAndOpen(page: Page, api: SupabaseClient, offsets: number[], c
 
 const dayIn = (page: Page, name: string, day: string) => item(page, name).locator(`button[data-day="${day}"]`);
 
-/** Pinta el color de un borde sobre lo que el elemento tiene detrás. */
-async function borderColor(page: Page, target: Locator) {
-  const { color, width, style } = await target.evaluate((el) => {
-    const s = getComputedStyle(el);
-    const sides = ["top", "right", "bottom", "left"];
-    return {
-      color: s.borderTopColor,
-      width: Math.min(...sides.map((side) => parseFloat(s.getPropertyValue(`border-${side}-width`)))),
-      style: s.borderTopStyle,
-    };
-  });
-  return { rgb: await paint(page, [...(await backdrop(target, false)), color]), width, style };
-}
-
 // ---------------------------------------------------------------- Hoy visible [P1]
 
 test.describe("T11b · «Hoy» visible", () => {
@@ -106,19 +90,8 @@ test.describe("T11b · «Hoy» visible", () => {
     await expectFitsMobile(page, [`Hoy: ${name}`, `Ayer: ${name}`]);
   });
 
-  test("hoy sin marcar: borde de 2 px o más en neutral-900, más oscuro que el de los demás días sin marcar", async ({ page, api }) => {
-    const { name, today } = await seedAndOpen(page, api, []);
-    const hoy = await borderColor(page, dayIn(page, name, today));
-    expect(hoy.style, "«Hoy» con borde").not.toBe("none");
-    expect(hoy.width, "grosor del borde de «Hoy» (el lado más fino)").toBeGreaterThanOrEqual(2);
-    // neutral-900 (#171717) contra blanco: 17,9:1. Se acepta de neutral-900 a negro, gris (sin tono).
-    expect(contrast(hoy.rgb, [255, 255, 255]), `borde de «Hoy» ${hoy.rgb}: neutral-900`).toBeGreaterThanOrEqual(16);
-    expect(Math.max(...hoy.rgb) - Math.min(...hoy.rgb), `borde de «Hoy» ${hoy.rgb}: gris neutro`).toBeLessThanOrEqual(6);
-    for (const n of [-1, -2, -6]) {
-      const other = await borderColor(page, dayIn(page, name, addDays(today, n)));
-      expect(luminance(other.rgb), `el borde de hoy${n} (${other.rgb}) es más claro que el de «Hoy» (${hoy.rgb})`).toBeGreaterThan(luminance(hoy.rgb));
-    }
-  });
+  // T33: la señal de «hoy» ya no es un borde de neutral-900, sino la línea roja de esprínter (identity.spec, «tramo de
+  // impulso»), marcado o no. El test del borde se retiró al cambiar el criterio.
 });
 
 // ---------------------------------------------------------------- Jerarquía [P2]
@@ -144,7 +117,9 @@ const figures = (page: Page, name: string) =>
     );
 
 test.describe("T11b · jerarquía de la <dl>", () => {
-  test("«Racha actual» en Bricolage Grotesque, 1,5× o más que los otros dos valores (que siguen en Instrument Sans) y en el tono del hábito con contraste ≥ 4.5:1, en los 6 colores; la <dl> no cambia", async ({ page, api }) => {
+  // T33: las tres cifras en Big Shoulders (fila de marcador; la línea base común, en identity.spec). El tono del hábito
+  // en la cifra de la racha deja de exigirse: el marcador puede ir en blanco sobre tinta. El contraste sigue.
+  test("«Racha actual» en Big Shoulders, 1,5× o más que los otros dos valores (también en Big Shoulders) y con contraste ≥ 4.5:1, en los 6 colores; la <dl> no cambia", async ({ page, api }) => {
     const p = prefix();
     const names = COLORS.map((c) => `${p}-${c}`);
     const ids = await seed(api, ...COLORS.map((color, i) => ({ name: names[i], color })));
@@ -156,15 +131,16 @@ test.describe("T11b · jerarquía de la <dl>", () => {
       await expectStats(page, name, await marked(api, ids[i]), await shownToday(page, name, MADRID));
       const [streak, ...rest] = await figures(page, name);
       expect(streak && rest.every(Boolean), `«${name}»: las tres cifras se ven`).toBe(true);
-      expect(streak!.family, `${color}: familia de la cifra de «Racha actual»`).toContain("bricolagegrotesque");
+      expect(streak!.family, `${color}: familia de la cifra de «Racha actual»`).toContain("bigshoulders");
       for (const other of rest) {
         expect(streak!.size, `${color}: la racha (${streak!.size}px) frente a ${other!.size}px`).toBeGreaterThanOrEqual(1.5 * other!.size);
-        expect(other!.family, `${color}: los otros dos valores siguen en Instrument Sans`).toContain("instrumentsans");
+        expect(other!.family, `${color}: los otros dos valores, en Big Shoulders`).toContain("bigshoulders");
       }
-      const bg = await paint(page, streak!.chain);
-      const ink = await paint(page, [...streak!.chain, streak!.color]);
-      expect(inHue(ink, color), `${color}: cifra ${ink} (tono ${hue(ink).toFixed(0)}°) fuera de ${HUES[color]}`).toBe(true);
-      expect(contrast(ink, bg), `${color}: contraste de la cifra de «Racha actual»`).toBeGreaterThanOrEqual(4.5);
+      for (const [k, figure] of [streak, ...rest].entries()) {
+        const bg = await paint(page, figure!.chain);
+        const ink = await paint(page, [...figure!.chain, figure!.color]);
+        expect(contrast(ink, bg), `${color}: contraste de la cifra ${k + 1} de la <dl> (${ink} sobre ${bg})`).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 });
@@ -369,7 +345,9 @@ test.describe("T11b · movimiento", () => {
     await expect(dayButton(page, "Ayer", name), "soltar fuera no marca el día").toHaveAttribute("aria-pressed", "false");
   });
 
-  test("(3) pulso: al cargar no se anima nada en la <dl>; al SUBIR la racha por una acción, solo su cifra hace un pulso de transform/opacity de ≤ 200 ms; al bajar, nada", async ({ page, api }) => {
+  // T33: «Cambio de racha: la cifra sube con translateY y opacidad en 220 ms». Al subir, transform y opacity ≤ 220 ms;
+  // al bajar también es un cambio de racha: puede moverse igual, pero solo su cifra.
+  test("(3) cambio de racha: al cargar no se anima nada en la <dl>; al SUBIR la racha por una acción, solo su cifra se mueve con transform y opacity de ≤ 220 ms; al bajar, como mucho lo mismo y solo en su cifra", async ({ page, api }) => {
     const take = await recordAnimations(page);
     // Ayer y hoy−2 marcados: la racha es 2 con hoy sin marcar; marcar hoy la sube a 3.
     const { name, id, today } = await seedAndOpen(page, api, [-1, -2]);
@@ -383,12 +361,16 @@ test.describe("T11b · movimiento", () => {
     const up = (await take()).filter((r) => r.dd >= 0);
     expect(up.length, "al subir la racha, la cifra hace un pulso").toBeGreaterThan(0);
     const describe = (r: Recorded) => `${r.where} dd=${r.dd} ${r.props.join("+")} ${r.ms}ms`;
-    for (const r of up) {
-      expect(r.dd, `solo la cifra de «Racha actual»: ${describe(r)}`).toBe(0);
-      expect(r.props.every((p) => isTransform(p) || p === "opacity"), `solo transform/opacity: ${describe(r)}`).toBe(true);
-      expect(r.ms, `≤ 200 ms: ${describe(r)}`).toBeLessThanOrEqual(200);
-    }
-    expect(up.some((r) => r.props.some(isTransform)), `el pulso mueve transform: ${up.map(describe).join(" | ")}`).toBe(true);
+    const onlyStreak = (list: Recorded[]) => {
+      for (const r of list) {
+        expect(r.dd, `solo la cifra de «Racha actual»: ${describe(r)}`).toBe(0);
+        expect(r.props.every((p) => isTransform(p) || p === "opacity"), `solo transform/opacity: ${describe(r)}`).toBe(true);
+        expect(r.ms, `≤ 220 ms: ${describe(r)}`).toBeLessThanOrEqual(220);
+      }
+    };
+    onlyStreak(up);
+    expect(up.some((r) => r.props.some(isTransform)), `la cifra sube con transform: ${up.map(describe).join(" | ")}`).toBe(true);
+    expect(up.some((r) => r.props.includes("opacity")), `la cifra entra con opacidad: ${up.map(describe).join(" | ")}`).toBe(true);
 
     await expect.poll(() => marked(api, id)).toContain(today);
     await page.waitForTimeout(800);
@@ -397,7 +379,7 @@ test.describe("T11b · movimiento", () => {
     await expect.poll(() => streakValue(page, name)).toBe("2 días");
     await expect.poll(async () => (await marked(api, id)).includes(today)).toBe(false);
     await page.waitForTimeout(800);
-    expect((await take()).filter((r) => r.dd >= 0).map(describe), "al bajar la racha no hay pulso").toEqual([]);
+    onlyStreak((await take()).filter((r) => r.dd >= 0));
   });
 
   test("(4) el diálogo de borrar entra con opacity y transform (@starting-style) de ≤ 200 ms y queda centrado", async ({ page, api }) => {
@@ -425,7 +407,8 @@ test.describe("T11b · movimiento", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("con prefers-reduced-motion: reduce nada se mueve: ni en reposo, ni al pulsar, ni al marcar (relleno y pulso), ni al abrir el diálogo", async ({ page, api }) => {
+  // T33: con reduce, «nada se desplaza ni escala: como mucho, opacidad».
+  test("con prefers-reduced-motion: reduce nada se desplaza ni escala (como mucho, opacidad): ni en reposo, ni al pulsar, ni al marcar (relleno, línea de esprínter y cifra), ni al abrir el diálogo", async ({ page, api }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const take = await recordAnimations(page);
     const { name, id, today } = await seedAndOpen(page, api, [-1, -2]);
@@ -439,7 +422,10 @@ test.describe("T11b · movimiento", () => {
     await button(page, `Borrar ${name}`).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.waitForTimeout(500);
-    expect(await take(), "animaciones con reduce (marcar, pulso y diálogo)").toEqual([]);
+    expect(
+      (await take()).filter((r) => r.props.some((p) => p !== "opacity")).map((r) => `${r.where} ${r.props.join("+")} ${r.ms}ms`),
+      "animaciones con reduce que no son de opacidad (marcar, cifra y diálogo)",
+    ).toEqual([]);
     await page.getByRole("dialog").getByRole("button", { name: "Cancelar", exact: true }).click();
   });
 

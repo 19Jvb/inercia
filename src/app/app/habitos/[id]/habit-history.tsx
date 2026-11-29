@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { Fragment, type ReactNode, useId } from "react";
-import { ChainLink, dayButtonClass, HabitStats } from "@/app/habit-look";
+import { StretchLink, dayButtonClass, DayFill, HabitStats } from "@/app/habit-look";
 import { secondaryButton } from "@/app/ui";
 import { type Day, dayInMonthName, WEEKDAY_LETTERS } from "@/lib/dates";
 import { HABIT_GONE } from "@/lib/habits";
 import { ErrorMessage, type Habit, useCheckIns } from "../../habit-forms";
 
-// The habit's stats and its month, Monday to Sunday: each day up to today is a toggle, like the card's week, and
-// marked days of the same week join into one chain. The headers row has the same gaps as the weeks, so each letter
+// The habit's stats and its month, Monday to Sunday: each day up to today is a slat that toggles, like the card's
+// week, and marked days of the same week join into one stretch of impulse. The headers row has the same gaps as the weeks, so each letter
 // sits over its column.
 export function HabitHistory({
   habit,
@@ -26,7 +26,7 @@ export function HabitHistory({
   heading: ReactNode;
   children: ReactNode;
 }) {
-  const { shown, toggle, error, announcement, streakRef } = useCheckIns(habit, marked, today);
+  const { shown, toggle, error, announcement, streakRef, lineRef, last } = useCheckIns(habit, marked, today);
   const id = useId();
   const isOn = (day: Day | null) => day !== null && day <= today && shown.includes(day);
 
@@ -36,14 +36,14 @@ export function HabitHistory({
         {heading}
         <HabitStats marked={shown} today={today} color={habit.color} streakRef={streakRef} />
       </div>
-      <div className="flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-3 sm:p-4">
+      <div className="flex flex-col gap-4 rounded-sm border border-tinta/15 bg-white p-3 sm:p-4">
         {children}
         <div className="flex flex-col gap-2 sm:w-fit">
           <div aria-hidden="true" className="flex">
             {WEEKDAY_LETTERS.map((letter, i) => (
               <Fragment key={letter}>
-                {i > 0 && <ChainLink linked={false} color={habit.color} />}
-                <span className="w-11 shrink-0 text-center text-xs font-semibold text-neutral-600">{letter}</span>
+                {i > 0 && <StretchLink linked={false} color={habit.color} />}
+                <span className="w-11 shrink-0 text-center text-xs font-semibold text-tinta/70">{letter}</span>
               </Fragment>
             ))}
           </div>
@@ -54,13 +54,13 @@ export function HabitHistory({
                 const right = i < week.length - 1 && isOn(day) && isOn(week[i + 1]);
                 return (
                   <Fragment key={i}>
-                    {i > 0 && <ChainLink linked={left} color={habit.color} />}
+                    {i > 0 && <StretchLink linked={left} color={habit.color} from={last === week[i - 1] ? "right" : "left"} />}
                     {day === null ? (
                       <span className="size-11 shrink-0" />
                     ) : day > today ? (
                       <span
                         aria-hidden="true"
-                        className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-dashed border-neutral-400 text-sm text-neutral-600 tabular-nums"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-[3px] border border-dashed border-tinta/40 text-sm text-tinta/70 tabular-nums"
                       >
                         {Number(day.slice(8))}
                       </span>
@@ -70,9 +70,10 @@ export function HabitHistory({
                         aria-pressed={shown.includes(day)}
                         aria-label={`${dayInMonthName(day)}${day === today ? ", hoy" : ""}`}
                         onClick={() => toggle(day)}
-                        className={`${dayButtonClass(day === today, left, right, habit.color)} text-sm font-semibold tabular-nums`}
+                        className={`${dayButtonClass(left, right)} text-sm font-semibold tabular-nums`}
                       >
-                        {Number(day.slice(8))}
+                        <DayFill color={habit.color} today={day === today} lineRef={lineRef} />
+                        <span className="relative">{Number(day.slice(8))}</span>
                       </button>
                     )}
                   </Fragment>

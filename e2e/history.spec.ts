@@ -25,6 +25,7 @@ import {
   prefix,
   readStats,
   seed,
+  seenFills,
   sendRewrittenAction,
   shownToday,
   slowSubmits,
@@ -37,7 +38,6 @@ import {
   type ChainBand,
   type ChainDay,
   type Color,
-  type RGB,
 } from "./helpers";
 
 // T22: la página de historial de cada hábito, /app/habitos/<id>?mes=YYYY-MM, con un calendario mensual en el que se
@@ -123,12 +123,7 @@ async function readCalendar(page: Page, month: string, last: number, today: stri
   const days: (ChainDay & { d: number })[] = [];
   for (let d = 1; d <= last; d++) {
     const info = await dayIn(page, month, d, today).evaluate((el) => {
-      const ctx = document.createElement("canvas").getContext("2d")!;
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, 1, 1);
       const s = getComputedStyle(el);
-      ctx.fillStyle = s.backgroundColor;
-      ctx.fillRect(0, 0, 1, 1);
       const r = el.getBoundingClientRect();
       return {
         left: r.left,
@@ -136,13 +131,11 @@ async function readCalendar(page: Page, month: string, last: number, today: stri
         top: r.top,
         bottom: r.bottom,
         radii: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map(parseFloat),
-        fill: [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)],
       };
     });
-    days.push({ ...info, d, label: iso(month, d), fill: info.fill as RGB });
+    days.push({ ...info, d, label: iso(month, d), fill: [0, 0, 0] });
   }
   const bands = await page.locator("[data-link]").evaluateAll((els) => {
-    const ctx = document.createElement("canvas").getContext("2d")!;
     const seen = (el: Element) => {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0 || getComputedStyle(el).visibility !== "visible") return false;
@@ -151,15 +144,15 @@ async function readCalendar(page: Page, month: string, last: number, today: stri
       return opacity > 0.01;
     };
     return els.filter(seen).map((el) => {
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, 1, 1);
-      ctx.fillStyle = getComputedStyle(el).backgroundColor;
-      ctx.fillRect(0, 0, 1, 1);
       const r = el.getBoundingClientRect();
-      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, fill: [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)] };
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     });
   });
-  return { days, bands: bands.map((b) => ({ ...b, fill: b.fill as RGB })) as ChainBand[] };
+  // T33: el relleno es el que se ve (captura), no el background-color del botón: puede pintarlo un hijo con clip-path.
+  const shrink = (b: { left: number; right: number; top: number; bottom: number }, x: number) => ({ left: b.left + x, right: b.right - x, top: b.top + 2, bottom: b.bottom - 2 });
+  const fills = await seenFills(page, [...days.map((day) => shrink(day, 2)), ...bands.map((b) => shrink(b, 0))], 0);
+  days.forEach((day, i) => (day.fill = fills[i]));
+  return { days, bands: bands.map((b, i) => ({ ...b, fill: fills[days.length + i] })) as ChainBand[] };
 }
 
 /** Los fallos de la cadena, semana a semana (cada fila del calendario), frente a los días marcados. Vacío = bien. */

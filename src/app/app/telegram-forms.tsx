@@ -53,7 +53,7 @@ function Unlinked({ bot, focusAfterSwap, willSwap }: SwapProps & { bot: string }
 
   return (
     <div className="mt-2 flex flex-col items-start gap-4">
-      <p className="text-neutral-700">Marca tus hábitos de hoy desde Telegram.</p>
+      <p className="text-tinta/80">Marca tus hábitos de hoy desde Telegram.</p>
       <form action={requestCode} className="flex flex-col items-start gap-2">
         <button
           ref={focusAfterSwap}
@@ -67,7 +67,7 @@ function Unlinked({ bot, focusAfterSwap, willSwap }: SwapProps & { bot: string }
         <ErrorMessage id={`${id}-error`} error={state.error} />
       </form>
       {state.code && (
-        <div className="flex w-full flex-col items-start gap-3 border-t border-neutral-200 pt-4">
+        <div className="flex w-full flex-col items-start gap-3 border-t border-tinta/15 pt-4">
           <a
             href={telegramStartLink(bot, state.code)}
             target="_blank"
@@ -77,14 +77,14 @@ function Unlinked({ bot, focusAfterSwap, willSwap }: SwapProps & { bot: string }
             Abrir Telegram
           </a>
           <p className="flex items-baseline gap-2">
-            <span id={`${id}-code`} className="font-medium text-neutral-900">
+            <span id={`${id}-code`} className="font-medium text-tinta">
               Código
             </span>
-            <output aria-labelledby={`${id}-code`} className="font-mono text-xl font-semibold tracking-widest text-neutral-900">
+            <output aria-labelledby={`${id}-code`} className="font-mono text-xl font-semibold tracking-widest text-tinta">
               {state.code}
             </output>
           </p>
-          <p className="text-sm text-neutral-700">
+          <p className="text-sm text-tinta/80">
             Caduca en 10 minutos. También puedes enviar <code className="font-mono">{`/vincular ${state.code}`}</code> al
             bot.
           </p>
@@ -129,7 +129,7 @@ function Linked({ since, focusAfterSwap, willSwap }: SwapProps & { since: string
 
   return (
     <form action={unlink} className="mt-2 flex flex-col items-start gap-4">
-      <p className="text-neutral-700">Vinculado con Telegram desde el {since}.</p>
+      <p className="text-tinta/80">Vinculado con Telegram desde el {since}.</p>
       <button ref={focusAfterSwap} type="submit" disabled={unlinking} className={secondaryButton}>
         {unlinking && <Spinner />}
         Desvincular

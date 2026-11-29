@@ -470,50 +470,128 @@ export const transitionsOf = (target: Locator) =>
       .filter((t) => t.property !== "none" && t.ms > 0);
   });
 
-/** Elementos (fuera del indicador de Next) con alguna transición o animación. Con reduce tiene que salir vacío. */
+/**
+ * Elementos (fuera del indicador de Next), y sus ::before y ::after, con alguna transición o animación que no sea solo de
+ * opacidad. Con reduce tiene que salir vacío. T33: con «movimiento reducido» nada se desplaza ni escala, pero la opacidad
+ * sí vale (antes no se permitía nada); las animaciones CSS se juzgan por las propiedades de sus @keyframes.
+ */
 export const moving = (page: Page, allowed: string) =>
   page.evaluate((allowed) => {
-    const secs = (v: string) => Math.max(...v.split(",").map((s) => parseFloat(s) * (s.trim().endsWith("ms") ? 0.001 : 1)));
-    return [...document.querySelectorAll("body *")]
-      .filter((el) => !(allowed && el.matches(allowed)) && !el.closest("nextjs-portal"))
-      .filter((el) => {
-        const s = getComputedStyle(el);
-        return secs(s.transitionDuration) > 0 || (s.animationName !== "none" && secs(s.animationDuration) > 0);
-      })
-      .map((el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""} «${(el.textContent ?? "").trim().slice(0, 30)}» transition=${getComputedStyle(el).transitionDuration}`);
+    const list = (v: string) => v.split(/,(?![^(]*\))/).map((x) => x.trim());
+    const ms = (v: string) => parseFloat(v) * (v.endsWith("ms") ? 1 : 1000);
+    const frames = new Map<string, Set<string>>();
+    const walk = (rules: CSSRuleList) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSKeyframesRule) {
+          const props = frames.get(rule.name) ?? new Set<string>();
+          for (const frame of rule.cssRules) {
+            const style = (frame as CSSKeyframeRule).style;
+            for (let i = 0; i < style.length; i++) props.add(style[i]);
+          }
+          frames.set(rule.name, props);
+        } else if ("cssRules" in rule) walk((rule as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) {
+      try {
+        walk(sheet.cssRules);
+      } catch {
+        // Hoja de otro origen: sus animaciones cuentan como movimiento (no se sabe qué mueven).
+      }
+    }
+    const out: string[] = [];
+    for (const el of document.querySelectorAll("body *")) {
+      if ((allowed && el.matches(allowed)) || el.closest("nextjs-portal")) continue;
+      for (const pseudo of ["", "::before", "::after"]) {
+        const s = getComputedStyle(el, pseudo || null);
+        const durations = list(s.transitionDuration).map(ms);
+        const bad = list(s.transitionProperty)
+          .map((p, i) => ({ p, ms: durations[i % durations.length] }))
+          .filter((t) => t.p !== "none" && t.ms > 0 && t.p !== "opacity")
+          .map((t) => `${t.p} ${t.ms}ms`);
+        const animDurations = list(s.animationDuration).map(ms);
+        list(s.animationName).forEach((name, i) => {
+          if (name === "none" || !(animDurations[i % animDurations.length] > 0)) return;
+          const props = frames.get(name);
+          if (!props || [...props].some((p) => p !== "opacity")) bad.push(`animation=${name} (${props ? [...props].join("+") : "¿?"})`);
+        });
+        if (bad.length) out.push(`${el.tagName.toLowerCase()}${pseudo}${el.id ? `#${el.id}` : ""} «${(el.textContent ?? "").trim().slice(0, 30)}»: ${bad.join(", ")}`);
+      }
+    }
+    return out;
   }, allowed);
 
 /**
- * En reposo, lo que se mueve fuera de la lista blanca: ninguna animación CSS; transiciones solo en botones y enlaces
- * (transform ≤ 160 ms), en los botones de día (además, colores ≤ 200 ms) y en el diálogo (opacity, transform, display
- * y overlay ≤ 200 ms). Devuelve una línea por elemento que se sale.
+ * En reposo, lo que se mueve fuera de la lista blanca: ninguna animación CSS declarada (nada entra al cargar) y
+ * transiciones solo en:
+ * - lo pulsable (botones, enlaces, labels): transform ≤ 160 ms y colores ≤ 200 ms (hover);
+ * - los botones de día y lo que llevan dentro (T33): colores y clip-path ≤ 200 ms (el relleno), transform y opacity
+ *   ≤ 240 ms (la línea de esprínter);
+ * - la línea de esprínter, si va fuera del botón (un elemento con el fondo #D62828): transform y opacity ≤ 240 ms;
+ * - los conectores [data-link] (T33): transform y opacity ≤ 180 ms (el tramo crece con scaleX);
+ * - las cifras de la <dl> (T33): transform y opacity ≤ 220 ms (la racha sube);
+ * - las filas <li> (T33): transform y opacity ≤ 240 ms (borrar y la entrada de los datos de ejemplo);
+ * - el diálogo: opacity, transform, display y overlay ≤ 200 ms.
+ * Se miran también los ::before y ::after. Devuelve una línea por elemento que se sale.
  */
 export const motionOutsideWhitelist = (page: Page) =>
   page.evaluate(
     ({ TRANSFORM, COLOR_PROPS }) => {
       const list = (v: string) => v.split(/,(?![^(]*\))/).map((x) => x.trim());
       const ms = (v: string) => parseFloat(v) * (v.endsWith("ms") ? 1 : 1000);
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      const sprinterBg = (color: string) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+        return a > 200 && Math.abs(r - 214) <= 3 && Math.abs(g - 40) <= 3 && Math.abs(b - 40) <= 3;
+      };
       const out: string[] = [];
       for (const el of document.querySelectorAll("body *")) {
         if (el.closest("nextjs-portal")) continue;
-        const s = getComputedStyle(el);
-        const durations = list(s.transitionDuration).map(ms);
-        const props = list(s.transitionProperty)
-          .map((p, i) => ({ p, ms: durations[i % durations.length] }))
-          .filter((t) => t.p !== "none" && t.ms > 0);
-        const animated = s.animationName !== "none" && Math.max(...list(s.animationDuration).map(ms)) > 0;
-        if (!props.length && !animated) continue;
-        const day = el.matches("button[data-day]");
-        const pressable = el.matches("button, a");
-        const dialog = el.closest('dialog, [role="dialog"]') !== null;
-        const allowed = (t: { p: string; ms: number }) =>
-          (TRANSFORM.includes(t.p) && ((pressable && t.ms <= 160) || (dialog && t.ms <= 200))) ||
-          (day && COLOR_PROPS.includes(t.p) && t.ms <= 200) ||
-          (dialog && ["opacity", "display", "overlay"].includes(t.p) && t.ms <= 200);
-        const bad = props.filter((t) => !allowed(t));
-        if (animated || bad.length) {
-          const what = `${el.tagName.toLowerCase()}${el.hasAttribute("data-day") ? "[data-day]" : ""} «${(el.textContent ?? "").trim().slice(0, 30)}»`;
-          out.push(`${what}: ${animated ? `animation=${s.animationName} ` : ""}${bad.map((t) => `${t.p} ${t.ms}ms`).join(", ")}`);
+        for (const pseudo of ["", "::before", "::after"]) {
+          const s = getComputedStyle(el, pseudo || null);
+          const durations = list(s.transitionDuration).map(ms);
+          const props = list(s.transitionProperty)
+            .map((p, i) => ({ p, ms: durations[i % durations.length] }))
+            .filter((t) => t.p !== "none" && t.ms > 0);
+          const animated = s.animationName !== "none" && Math.max(...list(s.animationDuration).map(ms)) > 0;
+          if (!props.length && !animated) continue;
+          const day = el.closest("button[data-day]") !== null;
+          const pressable = pseudo === "" && el.matches("button, a, label");
+          const dialog = el.closest('dialog, [role="dialog"]') !== null;
+          const link = el.closest("[data-link]") !== null;
+          const figure = el.closest("dd") !== null;
+          const row = pseudo === "" && el.matches("li");
+          const sprinter = sprinterBg(s.backgroundColor);
+          const limit = (t: { p: string; ms: number }) => {
+            const caps: number[] = [];
+            if (TRANSFORM.includes(t.p)) {
+              if (pressable) caps.push(160);
+              if (dialog) caps.push(200);
+              if (day || sprinter) caps.push(240);
+              if (link) caps.push(180);
+              if (figure) caps.push(220);
+              if (row) caps.push(240);
+            }
+            if (t.p === "opacity") {
+              if (dialog) caps.push(200);
+              if (day || sprinter) caps.push(240);
+              if (link) caps.push(180);
+              if (figure) caps.push(220);
+              if (row) caps.push(240);
+            }
+            if (COLOR_PROPS.includes(t.p) && (day || pressable)) caps.push(200);
+            if (t.p === "clip-path" && day) caps.push(200);
+            if (["display", "overlay"].includes(t.p) && dialog) caps.push(200);
+            return caps.length ? Math.max(...caps) : 0;
+          };
+          const bad = props.filter((t) => t.ms > limit(t));
+          if (animated || bad.length) {
+            const what = `${el.tagName.toLowerCase()}${pseudo}${el.hasAttribute("data-day") ? "[data-day]" : ""} «${(el.textContent ?? "").trim().slice(0, 30)}»`;
+            out.push(`${what}: ${animated ? `animation=${s.animationName} ` : ""}${bad.map((t) => `${t.p} ${t.ms}ms`).join(", ")}`);
+          }
         }
       }
       return out;
@@ -543,7 +621,30 @@ export async function pressedScale(page: Page, target: Locator) {
   return scale;
 }
 
-export type Recorded ={ where: string; dd: number; inDialog: boolean; props: string[]; ms: number };
+/**
+ * T33 añade: `pseudo` (::before/::after o ""), `day` (data-day del botón de día que lo contiene, o null), `onDay` (es el
+ * propio botón de día, sin pseudo), `link` (está en un [data-link]), `li` (texto de la fila <li> que lo contiene), `box`
+ * (caja del elemento, o de su anfitrión si es un pseudo), `originX` (transform-origin horizontal en px), `width` (ancho
+ * sin transformar), `easing`, `delay` (ms) y `start` (cuándo empieza a moverse de verdad, en ms de performance.now()).
+ */
+export type Recorded = {
+  where: string;
+  dd: number;
+  inDialog: boolean;
+  props: string[];
+  ms: number;
+  pseudo: string;
+  day: string | null;
+  onDay: boolean;
+  link: boolean;
+  li: string | null;
+  box: { left: number; right: number; top: number; bottom: number };
+  originX: number;
+  width: number;
+  easing: string;
+  delay: number;
+  start: number;
+};
 
 /**
  * Graba desde la carga, frame a frame, cada animación o transición que arranca (CSS o Web Animations): dónde (etiqueta
@@ -571,12 +672,30 @@ export async function recordAnimations(page: Page) {
                 .map(kebab);
         const dd = t.closest("dd");
         const dl = t.closest("dl");
+        const pseudo = effect.pseudoElement ?? "";
+        const r = t.getBoundingClientRect();
+        const s = getComputedStyle(t, pseudo || null);
+        const timing = effect.getTiming();
+        const frames = effect.getKeyframes();
+        const easing = timing.easing && timing.easing !== "linear" ? timing.easing : (frames[0]?.easing ?? "linear");
+        const dayButton = t.closest("button[data-day]");
         w.e2eAnims.push({
-          where: `${t.tagName.toLowerCase()} «${(t.textContent ?? "").trim().slice(0, 30)}»`,
+          where: `${t.tagName.toLowerCase()}${pseudo} «${(t.textContent ?? "").trim().slice(0, 30)}»`,
           dd: dd && dl ? [...dl.querySelectorAll("dd")].indexOf(dd) : -1,
           inDialog: t.closest('dialog, [role="dialog"]') !== null,
           props,
           ms: Number(effect.getComputedTiming().activeDuration),
+          pseudo,
+          day: dayButton?.getAttribute("data-day") ?? null,
+          onDay: pseudo === "" && t.matches("button[data-day]"),
+          link: t.closest("[data-link]") !== null,
+          li: t.closest("li")?.textContent?.trim().slice(0, 60) ?? null,
+          box: { left: r.left, right: r.right, top: r.top, bottom: r.bottom },
+          originX: parseFloat(s.transformOrigin),
+          width: t instanceof HTMLElement ? t.offsetWidth : r.width,
+          easing,
+          delay: Number(timing.delay ?? 0),
+          start: performance.now() - Number(a.currentTime ?? 0) + Number(timing.delay ?? 0),
         });
       }
       requestAnimationFrame(tick);
@@ -728,7 +847,7 @@ export const readPreview = (page: Page) =>
 
 // ---------- La cadena como banda continua (T11d) ----------
 
-type Box = { left: number; right: number; top: number; bottom: number };
+export type Box = { left: number; right: number; top: number; bottom: number };
 export type ChainDay = Box & { label: string; radii: number[]; fill: RGB };
 export type ChainBand = Box & { fill: RGB };
 
@@ -779,4 +898,105 @@ export function chainProblems(days: ChainDay[], bands: ChainBand[], linked: bool
     });
   });
   return out;
+}
+
+// ---------- Identidad Velódromo (T33) ----------
+// Paleta cerrada de tasks/todo.md (T33). Los colores se comparan en sRGB, con un margen por canal.
+
+export const PALETTE = {
+  tiza: [247, 243, 234],
+  lama: [230, 207, 164],
+  veta: [217, 188, 138],
+  azul: [29, 78, 216],
+  tinta: [17, 17, 17],
+  esprinter: [214, 40, 40],
+} satisfies Record<string, RGB>;
+
+export const near = (a: RGB, b: RGB, tol = 3) => a.every((v, k) => Math.abs(v - b[k]) <= tol);
+
+/** La primera familia de la pila, en minúsculas y solo letras: next/font la llama «Archivo» o «__Archivo_1a2b3c». */
+export const firstFamily = (target: Locator) =>
+  target.evaluate((el) => getComputedStyle(el).fontFamily.split(",")[0].toLowerCase().replace(/[^a-z]/g, ""));
+
+/** Caja de un elemento en coordenadas del viewport (como getBoundingClientRect). */
+export const rectOf = (target: Locator): Promise<Box> =>
+  target.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+  });
+
+/**
+ * Los píxeles (sRGB, filas de arriba abajo) de cada caja, de una sola captura de la página entera con las transiciones
+ * terminadas. Así se mide lo que se ve, pinte el relleno el propio botón, un ::before o un hijo con clip-path.
+ * Las cajas van en coordenadas del viewport; se decodifica el PNG en el navegador (createImageBitmap, sin CSP de img).
+ */
+export async function regions(page: Page, boxes: Box[], mode = false): Promise<RGB[][][]> {
+  const png = await page.screenshot({ fullPage: true, animations: "disabled", caret: "hide" });
+  return page.evaluate(
+    async ({ b64, boxes, mode }) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      const k = devicePixelRatio;
+      return boxes.map((b) => {
+        const x = Math.max(0, Math.round((b.left + scrollX) * k));
+        const y = Math.max(0, Math.round((b.top + scrollY) * k));
+        const w = Math.max(1, Math.min(bitmap.width - x, Math.round((b.right - b.left) * k)));
+        const h = Math.max(1, Math.min(bitmap.height - y, Math.round((b.bottom - b.top) * k)));
+        const data = ctx.getImageData(x, y, w, h).data;
+        if (mode) {
+          // Solo el color más frecuente, calculado aquí: devolver todos los píxeles de muchas cajas es lento.
+          const counts = new Map<number, number>();
+          let best = 0;
+          let key = 0;
+          for (let o = 0; o < data.length; o += 4) {
+            const k2 = (data[o] << 16) | (data[o + 1] << 8) | data[o + 2];
+            const n = (counts.get(k2) ?? 0) + 1;
+            counts.set(k2, n);
+            if (n > best) [best, key] = [n, k2];
+          }
+          return [[[(key >> 16) & 255, (key >> 8) & 255, key & 255] as [number, number, number]]];
+        }
+        const rows: [number, number, number][][] = [];
+        for (let j = 0; j < h; j++) {
+          const row: [number, number, number][] = [];
+          for (let i = 0; i < w; i++) {
+            const o = (j * w + i) * 4;
+            row.push([data[o], data[o + 1], data[o + 2]]);
+          }
+          rows.push(row);
+        }
+        return rows;
+      });
+    },
+    { b64: png.toString("base64"), boxes, mode },
+  );
+}
+
+/** El color que más se ve dentro de cada caja (recortada `inset` px por lado: sin el borde ni el antialias). */
+export async function seenFills(page: Page, boxes: Box[], inset = 2): Promise<RGB[]> {
+  const shrunk = boxes.map((b) => ({ left: b.left + inset, right: b.right - inset, top: b.top + inset, bottom: b.bottom - inset }));
+  return (await regions(page, shrunk, true)).map(([[px]]) => px);
+}
+
+/**
+ * La línea roja de esprínter bajo un día: en la franja que va de 8 px por encima de su borde inferior a 12 px por debajo,
+ * cuántas filas de píxeles llevan una tira de #D62828 (±12 por canal) de al menos el 60 % del ancho del día.
+ */
+export async function sprinterRows(page: Page, day: Locator) {
+  await day.scrollIntoViewIfNeeded();
+  const b = await rectOf(day);
+  const [rows] = await regions(page, [{ left: b.left, right: b.right, top: b.bottom - 8, bottom: b.bottom + 12 }]);
+  const width = b.right - b.left;
+  return rows.filter((row) => {
+    let run = 0;
+    let best = 0;
+    for (const px of row) {
+      run = near(px, PALETTE.esprinter, 12) ? run + 1 : 0;
+      best = Math.max(best, run);
+    }
+    return best >= 0.6 * width;
+  }).length;
 }

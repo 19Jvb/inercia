@@ -28,6 +28,7 @@ import {
   prefix,
   readPreview,
   seed,
+  seenFills,
   shownToday,
   slowSubmits,
   tabTo,
@@ -35,7 +36,6 @@ import {
   type ChainBand,
   type ChainDay,
   type Color,
-  type RGB,
 } from "./helpers";
 
 // T11d: la cadena como banda continua a cualquier ancho, el aviso de hoy pendiente y las estadísticas de la vista previa.
@@ -66,15 +66,8 @@ const dayIn = (page: Page, name: string, day: string) => item(page, name).locato
 
 /** Los 7 botones de día (de izquierda a derecha, con su offset respecto a hoy como etiqueta) y los [data-link] visibles. */
 async function readChain(page: Page, name: string, today: string) {
+  await item(page, name).scrollIntoViewIfNeeded();
   const { days, bands } = await item(page, name).evaluate((li) => {
-    const ctx = document.createElement("canvas").getContext("2d")!;
-    const onWhite = (color: string) => {
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, 1, 1);
-      ctx.fillStyle = color;
-      ctx.fillRect(0, 0, 1, 1);
-      return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
-    };
     const box = (el: Element) => {
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
@@ -91,16 +84,19 @@ async function readChain(page: Page, name: string, today: string) {
         .map((b) => {
           const s = getComputedStyle(b);
           const radii = [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map(parseFloat);
-          return { ...box(b), label: b.getAttribute("data-day")!, radii, fill: onWhite(s.backgroundColor) };
+          return { ...box(b), label: b.getAttribute("data-day")!, radii };
         })
         .sort((a, b) => a.left - b.left),
-      bands: [...li.querySelectorAll("[data-link]")].filter(seen).map((el) => ({ ...box(el), fill: onWhite(getComputedStyle(el).backgroundColor) })),
+      bands: [...li.querySelectorAll("[data-link]")].filter(seen).map(box),
     };
   });
+  // T33: el relleno es el que se ve (captura), no el background-color del botón: puede pintarlo un hijo con clip-path.
+  const shrink = (b: { left: number; right: number; top: number; bottom: number }, x: number) => ({ left: b.left + x, right: b.right - x, top: b.top + 2, bottom: b.bottom - 2 });
+  const fills = await seenFills(page, [...days.map((d) => shrink(d, 2)), ...bands.map((b) => shrink(b, 0))], 0);
   const offset = (day: string) => String(Math.round((Date.parse(day) - Date.parse(today)) / 86_400_000));
   return {
-    days: days.map((d) => ({ ...d, label: `hoy${offset(d.label)}`, fill: d.fill as RGB })) as ChainDay[],
-    bands: bands.map((b) => ({ ...b, fill: b.fill as RGB })) as ChainBand[],
+    days: days.map((d, i) => ({ ...d, label: `hoy${offset(d.label)}`, fill: fills[i] })) as ChainDay[],
+    bands: bands.map((b, i) => ({ ...b, fill: fills[days.length + i] })) as ChainBand[],
   };
 }
 
@@ -166,9 +162,10 @@ test.describe("T11d · la cadena como banda continua (/app)", () => {
 
 // ---------------------------------------------------------------- Aviso de hoy pendiente [P2]
 
-const NUDGE = /^\s*Marca hoy para/;
+// T33: la voz de impulso. «Marca hoy para empezar tu cadena» pasa a «Marca hoy y coge impulso»; el de N días se queda.
+const NUDGE = /^\s*Marca hoy (para|y coge impulso)/;
 const reach = (n: number) => `Marca hoy para llegar a ${n} días`;
-const START = "Marca hoy para empezar tu cadena";
+const START = "Marca hoy y coge impulso";
 /** Los avisos que se ven en la tarjeta del hábito. */
 const nudge = (page: Page, name: string) => item(page, name).getByText(NUDGE).filter({ visible: true });
 
@@ -208,7 +205,7 @@ const inks = (target: Locator) =>
 test.describe("T11d · aviso de hoy pendiente (/app)", () => {
   appSetup();
 
-  test("con hoy sin marcar: «Marca hoy para llegar a N días» (N = racha + 1) o «Marca hoy para empezar tu cadena» con racha 0, fuera de la <dl> y debajo; con hoy marcado, nada; la <dl> no cambia; axe sin serious ni critical", async ({ page, api }) => {
+  test("con hoy sin marcar: «Marca hoy para llegar a N días» (N = racha + 1) o «Marca hoy y coge impulso» con racha 0, fuera de la <dl> y debajo; con hoy marcado, nada; la <dl> no cambia; axe sin serious ni critical", async ({ page, api }) => {
     const p = prefix();
     const cases: [string, number[], string | null][] = [
       [`${p}-r2`, [-1, -2], reach(3)],
@@ -323,9 +320,9 @@ const readPreviewStats = (page: Page) =>
     );
     const figures = dls[0] ? [...dls[0].querySelectorAll("dd")].map(figure) : [];
     const dlBottom = dls[0] ? dls[0].getBoundingClientRect().bottom : NaN;
-    // El aviso: el elemento más interno cuyo texto empieza por «Marca hoy para» y que se ve.
+    // El aviso: el elemento más interno cuyo texto empieza por «Marca hoy para» o «Marca hoy y coge impulso» y que se ve.
     const nudges = [...root.querySelectorAll("*")]
-      .filter((el) => /^Marca hoy para/.test(clean(el.textContent)) && ![...el.children].some((c) => /^Marca hoy para/.test(clean(c.textContent))))
+      .filter((el) => /^Marca hoy (para|y coge impulso)/.test(clean(el.textContent)) && ![...el.children].some((c) => /^Marca hoy (para|y coge impulso)/.test(clean(c.textContent))))
       .filter((el) => el.getBoundingClientRect().width > 1)
       .map((el) => ({ text: clean(el.textContent), inDl: el.closest("dl") !== null, top: el.getBoundingClientRect().top }));
     return { pairs, figures, dlBottom, nudges };
@@ -392,18 +389,18 @@ anonymous.describe("T11d · vista previa de la landing", () => {
     const streakText = stats.pairs[0][0][1];
     if (fromRow < 6) expect(streakText, "la racha actual, contada en la fila").toBe(`${fromRow} ${fromRow === 1 ? "día" : "días"}`);
 
-    // La racha destacada como en la app: 1,5× o más que los otros dos valores, en Bricolage Grotesque y en el tono del hábito.
+    // La racha destacada: 1,5× o más que los otros dos valores, en Big Shoulders (T33) y en el tono del hábito (portada: T34).
     const [streak, ...rest] = stats.figures;
     expect(streak && rest.length === 2 && rest.every(Boolean), "las tres cifras se ven").toBe(true);
     for (const other of rest) expect(streak!.size, `la racha (${streak!.size}px) frente a ${other!.size}px`).toBeGreaterThanOrEqual(1.5 * other!.size);
-    expect(streak!.family, "familia de la cifra de «Racha actual»").toContain("bricolagegrotesque");
+    expect(streak!.family, "familia de la cifra de «Racha actual»").toContain("bigshoulders");
     const bg = await paint(page, streak!.chain);
     const ink = await paint(page, [...streak!.chain, streak!.color]);
     const tone = COLORS.find((c) => inHue(preview.days.find((d, i) => row[i].filled)!.fill, c))!;
     expect(inHue(ink, tone), `cifra ${ink} (tono ${hue(ink).toFixed(0)}°) en el tono del hábito (${tone})`).toBe(true);
     expect(contrast(ink, bg), "contraste de la cifra de «Racha actual»").toBeGreaterThanOrEqual(4.5);
 
-    // El aviso: con la racha R del patrón (hoy sin marcar), «llegar a R + 1 días» o «empezar tu cadena».
+    // El aviso: con la racha R del patrón (hoy sin marcar), «llegar a R + 1 días» o «Marca hoy y coge impulso».
     const r = currentStreak(mapMarks, today);
     expect(stats.nudges.map((n) => n.text), "un aviso de hoy pendiente").toEqual([r >= 1 ? reach(r + 1) : START]);
     expect(stats.nudges[0].inDl, "el aviso va fuera de la <dl>").toBe(false);

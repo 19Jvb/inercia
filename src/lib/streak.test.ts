@@ -188,8 +188,8 @@ describe("todayNudge", () => {
     expect(todayNudge(5, true)).toBeNull();
   });
 
-  it("con racha 0 invita a empezar la cadena", () => {
-    expect(todayNudge(0, false)).toBe("Marca hoy para empezar tu cadena");
+  it("con racha 0 invita a coger impulso", () => {
+    expect(todayNudge(0, false)).toBe("Marca hoy y coge impulso");
   });
 
   it("con racha viva dice a cuántos días llega (racha + 1)", () => {

@@ -29,7 +29,8 @@ import {
 const DEMO = "Probar con la cuenta demo";
 const POINTS = ["Marca cada día", "Mira crecer tu racha", "Tus datos son solo tuyos"];
 const PRIVACY = "Nadie más ve tus hábitos: cada cuenta solo puede leer y editar los suyos.";
-const CTA = "Empieza tu cadena";
+// T33: la voz de impulso («Empieza tu cadena» pasa a «Dale el primer empujón», con el mismo destino).
+const CTA = "Dale el primer empujón";
 const EMPTY = "Aún no tienes hábitos. Crea el primero en «Nuevo hábito».";
 const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
 const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Inercia", exact: true });
@@ -189,7 +190,7 @@ test.describe("T11c · /app", () => {
     await expect(page.getByText(EMPTY, { exact: true })).toBeVisible();
   });
 
-  test("Renombrar y Borrar: al pulsar bajan a scale 0.97 con una transición de transform ≤ 160 ms; con reduce, ni transición ni escala", async ({ page, api }) => {
+  test("Renombrar y Borrar: al pulsar bajan a scale 0.97 con una transición de transform ≤ 160 ms; con reduce, ni escala ni más transición que la de opacidad", async ({ page, api }) => {
     const name = `${prefix()}-pulsar`;
     await seed(api, { name });
     await openApp(page);
@@ -204,7 +205,8 @@ test.describe("T11c · /app", () => {
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const target of targets) {
-      expect(await transitionsOf(target), `${target} con reduce: transiciones`).toEqual([]);
+      // T33: con reduce, como mucho opacidad.
+      expect((await transitionsOf(target)).filter((t) => t.property !== "opacity"), `${target} con reduce: transiciones que no son de opacidad`).toEqual([]);
       expect(await pressedScale(page, target), `${target} con reduce: escala al pulsar`).toBeCloseTo(1, 3);
     }
   });

@@ -25,26 +25,26 @@ const points = [
 
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col bg-neutral-50">
+    <main className="flex flex-1 flex-col">
       <section className="mx-auto w-full max-w-2xl px-4 pt-16 pb-12 text-center sm:pt-24">
-        <h1 className="flex items-center justify-center gap-3 text-5xl font-bold tracking-tight text-emerald-800 sm:text-6xl">
+        <h1 className="flex items-center justify-center gap-3 text-6xl font-extrabold tracking-wide text-tinta sm:text-7xl">
           <BrandGlyph />
           Inercia
         </h1>
-        <p className="mt-3 text-xl font-semibold text-neutral-900 sm:text-2xl">Lo difícil es empezar. Después, todo empuja.</p>
-        <p className="mx-auto mt-4 max-w-xl text-lg text-pretty text-neutral-700">
+        <p className="mt-3 text-xl font-semibold text-tinta sm:text-2xl">Lo difícil es empezar. Después, todo empuja.</p>
+        <p className="mx-auto mt-4 max-w-xl text-lg text-pretty text-tinta/80">
           Crea tus hábitos diarios y márcalos cada día que los cumplas. Cada día cumplido suma impulso, y fallar uno
           frena, pero no borra lo andado.
         </p>
         <div className="mx-auto mt-8 flex max-w-sm flex-col gap-3">
-          <DemoButton className="bg-emerald-700 text-white hover:bg-emerald-800" />
+          <DemoButton className="bg-pista-azul text-white hover:bg-tinta" />
           <div className="grid grid-cols-2 gap-3">
-            <Link href="/login" className={`${buttonBase} border border-neutral-400 bg-white text-neutral-900 hover:bg-neutral-100`}>
+            <Link href="/login" className={`${buttonBase} border border-tinta/40 bg-white text-tinta hover:bg-tiza`}>
               Entrar
             </Link>
             <Link
               href="/registro"
-              className={`${buttonBase} border border-emerald-700 bg-white text-emerald-800 hover:bg-emerald-50`}
+              className={`${buttonBase} border border-pista-azul bg-white text-pista-azul hover:bg-tiza`}
             >
               Crear cuenta
             </Link>
@@ -56,17 +56,17 @@ export default function Home() {
 
       <ul className="mx-auto grid w-full max-w-4xl gap-6 px-4 pb-14 sm:grid-cols-3 sm:gap-8">
         {points.map((point) => (
-          <li key={point.title} className="border-t border-neutral-300 pt-4">
-            <h2 className="text-lg font-semibold text-neutral-900">{point.title}</h2>
-            <p className="mt-1 text-pretty text-neutral-700">{point.text}</p>
+          <li key={point.title} className="border-t border-tinta/25 pt-4">
+            <h2 className="text-2xl font-bold text-tinta">{point.title}</h2>
+            <p className="mt-1 text-pretty text-tinta/80">{point.text}</p>
           </li>
         ))}
       </ul>
 
       <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 px-4 pb-20 text-center">
-        <p className="text-lg text-pretty text-neutral-700">El primer empujón puede ser el de hoy.</p>
-        <Link href="/registro" className={`${buttonBase} bg-emerald-700 text-white hover:bg-emerald-800`}>
-          Empieza tu cadena
+        <p className="text-lg text-pretty text-tinta/80">Hoy puede ser el primer día del tramo.</p>
+        <Link href="/registro" className={`${buttonBase} bg-pista-azul text-white hover:bg-tinta`}>
+          Dale el primer empujón
         </Link>
       </div>
     </main>
