@@ -359,4 +359,16 @@
     - **Movimiento del DOM:** las escenas no repiten la misma entrada. Hay un único momento con firma, el empuje de la esfera; el resto entra con la curva `--ease-out` y sin desplazamientos grandes. Con movimiento reducido, nada se mueve.
     - **Calidad:** axe sin serious ni critical; teclado completo; 375 px sin scroll horizontal y objetivos de 44×44; sin errores en la consola; la portada sigue siendo útil con el 3D desactivado.
     - **Al terminar (contrato FINISH de *impeccable*):** revisión del *impeccable-finish-reviewer* con capturas de escritorio y de móvil, y después DESIGN.md con el *impeccable-documenter*.
+- [ ] **T36: Paleta armonizada «Azul noche» (pedido por el humano el 2026-11-29: «necesito armonía en los colores y buen contraste»).** El humano eligió la paleta B entre tres propuestas que se le enseñaron aplicadas a la interfaz (`.impeccable/paletas.html`, local). Sustituye los colores de T33 y T34 sin cambiar nada más:
+  - **Base:**
+    - `tiza #F7F4EE`;
+    - `lama #E8DCC6` y `veta #D6C4A4`;
+    - `tinta #16202E` (azul noche: texto, cabecera, pizarras y botón principal, con el texto en tiza);
+    - `pista-azul #2E5BA8`;
+    - `esprinter #C2452E` (solo «hoy»);
+    - texto secundario `#4F5866` y, sobre la tinta, `#C9D2DE`.
+  - **Franja de pista:** `#2E5BA8`, tinta, azul de stayers `#8FA7CF` y `#C2452E`.
+  - **Colores de hábito:** los identificadores de la base de datos no cambian; cambian el tono y el nombre visible. Todos llevan texto blanco con contraste ≥ 4,5:1 y comparten luminosidad: red → «Granate» `#9E3241`, orange → «Teja» `#B0442F`, amber → «Mostaza» `#8C6414`, green → «Pino» `#3E7050`, blue → «Azul» `#2E5BA8`, violet → «Índigo» `#5B4A9A`.
+  - **Se aplica en todas partes:** la app, la portada, el velódromo 3D y su ilustración (las lamas encendidas con el azul del hábito de ejemplo y distintas de la banda), los iconos y `theme_color` (= la tinta nueva), la selección, el caret y el foco.
+  - **Aceptación:** los E2E de identidad con la paleta nueva; axe sin serious ni critical; ningún texto por debajo de 4,5:1 (3:1 en grande); el rojo de esprínter, solo para hoy.
 - [ ] **T35: Infraestructura con el nombre nuevo:** repo `19Jvb/inercia` (GitHub redirige el viejo), dominio de Vercel con el nombre nuevo, `site_url` y URLs de Supabase, bot nuevo de Telegram (el humano lo crea con @BotFather), despliegue, E2E contra producción, capturas nuevas y limpieza de la demo (T15a otra vez).
