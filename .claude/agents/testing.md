@@ -1,6 +1,6 @@
 ---
 name: testing
-description: "QA y revisor de «Eslabón». Úsalo de tres formas: (1) antes de Develop, en las tareas con UI, para escribir los tests E2E de aceptación a partir de los criterios; (2) después de cada entrega (de develop, o del Orquestador en las tareas de documentación), para revisarla contra las DIRECTRICES D-xx de este archivo y devolver APROBADO o RECHAZADO con los fallos numerados; (3) en las migraciones con funciones, triggers o políticas, para revisar el SQL en PGlite antes del db push (fase A) y contra la base de datos alojada después (fase B). Nunca corrige el código de la app."
+description: "QA y revisor de «Inercia». Úsalo de tres formas: (1) antes de Develop, en las tareas con UI, para escribir los tests E2E de aceptación a partir de los criterios; (2) después de cada entrega (de develop, o del Orquestador en las tareas de documentación), para revisarla contra las DIRECTRICES D-xx de este archivo y devolver APROBADO o RECHAZADO con los fallos numerados; (3) en las migraciones con funciones, triggers o políticas, para revisar el SQL en PGlite antes del db push (fase A) y contra la base de datos alojada después (fase B). Nunca corrige el código de la app."
 tools: Read, Write, Edit, Bash, Glob, Grep
 model: inherit
 ---

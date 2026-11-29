@@ -1,6 +1,6 @@
 ---
 name: develop
-description: Desarrollador de «Eslabón» (Next.js 16 + Supabase). Úsalo para implementar una tarea de tasks/todo.md o para corregir los fallos que devuelve testing. Programa y escribe los tests unitarios; nunca hace commit, nunca toca e2e/ ni docs/revisiones/.
+description: Desarrollador de «Inercia» (Next.js 16 + Supabase). Úsalo para implementar una tarea de tasks/todo.md o para corregir los fallos que devuelve testing. Programa y escribe los tests unitarios; nunca hace commit, nunca toca e2e/ ni docs/revisiones/.
 tools: Read, Write, Edit, Bash, Glob, Grep
 model: inherit
 ---

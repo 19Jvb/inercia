@@ -1,6 +1,6 @@
-# Eslabón
+# Inercia
 
-**No rompas la cadena.** Eslabón es un tracker de hábitos diarios con un bot de Telegram. Lo ha hecho un equipo de tres agentes de Claude Code:
+**Lo difícil es empezar. Después, todo empuja.** Inercia es un tracker de hábitos diarios con un bot de Telegram. Lo ha hecho un equipo de tres agentes de Claude Code:
 - un **Orquestador** que reparte el trabajo;
 - **Develop**, que programa;
 - **Testing**, que revisa contra unas directrices y devuelve los fallos hasta que todo pasa.

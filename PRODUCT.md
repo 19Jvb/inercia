@@ -43,7 +43,7 @@ Inercia ayuda a crear hábitos diarios y a mantenerlos, haciendo visible la cons
 
 ## Brand Commitments
 
-- **Nombre:** Inercia (sustituye a «Eslabón», nombre ya usado por otra app de hábitos en Play Store; no debe quedar rastro del nombre viejo).
+- **Nombre:** Inercia. El nombre de trabajo anterior coincidía con el de otra app de hábitos publicada en Play Store, así que se sustituyó en todo el proyecto, historial incluido.
 - **Lema:** «Lo difícil es empezar. Después, todo empuja.»
 - **Voz:** cercana y con chispa. De tú, frases breves, algún guiño a la física del impulso («Hoy suma impulso»). Nunca culpabiliza al usuario por fallar un día.
 - **Experiencia pedida por el humano:** portada con scrollytelling y 3D real; animaciones y transiciones con el criterio de Emil Kowalski en la app.

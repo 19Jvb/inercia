@@ -1,7 +1,7 @@
-# Plan de implementación: Eslabón
+# Plan de implementación: Inercia
 
 ## Resumen
-Construimos «Eslabón» (SPEC.md) con un equipo de tres agentes. El **Orquestador** (la sesión principal, regida por `CLAUDE.md`) no escribe código de la app: reparte cada tarea a **Develop**, pasa el resultado a **Testing** y repite el ciclo hasta que Testing aprueba. Cada tarea aprobada es un commit que enlaza su informe en `docs/revisiones/`.
+Construimos «Inercia» (SPEC.md) con un equipo de tres agentes. El **Orquestador** (la sesión principal, regida por `CLAUDE.md`) no escribe código de la app: reparte cada tarea a **Develop**, pasa el resultado a **Testing** y repite el ciclo hasta que Testing aprueba. Cada tarea aprobada es un commit que enlaza su informe en `docs/revisiones/`.
 
 ## Decisiones de arquitectura
 - **Next.js 16 App Router + Server Actions.** No hay API REST propia: las mutaciones de la web son Server Actions que validan con zod. La única route es `POST /api/telegram/webhook` (fase 6), que verifica el secreto de Telegram antes de procesar nada. Menos código y menos superficie de ataque.

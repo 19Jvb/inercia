@@ -1,4 +1,4 @@
-# Tareas: Eslabón
+# Tareas: Inercia
 
 > Ciclo de cada tarea (CLAUDE.md): [en las tareas con UI, Testing escribe primero los E2E] → Develop implementa → `npm run check` en verde → Testing revisa contra las directrices D-xx → informe `docs/revisiones/Txx-rN.md` → se repite hasta que sale APROBADO → commit. Todas las tareas incluyen D-01 (`npm run check` en verde) en su verificación.
 
@@ -15,7 +15,7 @@
     Después: se borra `tmp-app/.git` (lo crea el scaffold; nunca se mueve), se mueve el resto a la raíz, se fusiona su `.gitignore` con el nuestro (sin perder ninguna línea del nuestro) y se sustituye su `README.md` por el nuestro (T15). Al final se borra `tmp-app/`.
   - Dependencias (las de SPEC §4): `@supabase/ssr`, `@supabase/supabase-js`, `zod`. De desarrollo: `vitest`, `@playwright/test`, `@axe-core/playwright`.
   - Scripts: `"typecheck": "tsc --noEmit"`, `"test": "vitest run"`, `"check": "eslint --max-warnings=0 && tsc --noEmit && vitest run && next build"` y `"e2e": "playwright test"`.
-  - `.env.example` con las 6 variables de `develop.md`, sin valores. La página de bienvenida del scaffold, sustituida por una página mínima de «Eslabón» (se diseña en T10).
+  - `.env.example` con las 6 variables de `develop.md`, sin valores. La página de bienvenida del scaffold, sustituida por una página mínima de «Inercia» (se diseña en T10).
   - Aceptación: `npm run check` → exit 0 con al menos un test real de Vitest. `npm run dev` sirve `/` con 200. No existen ni `AGENTS.md` ni `tmp-app/`.
 - [x] **T02: CI en GitHub Actions** (XS)
   - Aceptación: `.github/workflows/ci.yml` ejecuta `npm ci && npm run check` en cada push y PR, con Node 22. El build usa valores ficticios que no se parecen a claves reales (`NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=dummy`), para no disparar D-04.
@@ -42,7 +42,7 @@
     - `/app` sin sesión → `/login`. `/login` con sesión → `/app`. Botón «Cerrar sesión».
     - `/app` (esqueleto, los hábitos llegan en T06): encabezado h1 «Tus hábitos» y el email del usuario visible. «Cerrar sesión» lleva a `/login`. `/registro` con sesión → `/app`. Tras un registro correcto se entra directamente en `/app` (no hay confirmación de email).
     - Sin parámetro `?next=` (YAGNI): después del login siempre se va a `/app`.
-    - Cada `<title>` de página es descriptivo: «Entrar · Eslabón», «Crear cuenta · Eslabón» y «Tus hábitos · Eslabón».
+    - Cada `<title>` de página es descriptivo: «Entrar · Inercia», «Crear cuenta · Inercia» y «Tus hábitos · Inercia».
   - Verificar: E2E de auth, RLS (D-06), cuenta demo protegida (D-06), axe (D-11) y 375 px (D-12).
 
 ### Checkpoint B: login demo funcionando en local
@@ -91,9 +91,9 @@
   - OJO (Orquestador, al planificar T08): la RLS de check_ins solo permite insertar días entre `current_date - 8` y `current_date + 1`. Un historial de unos 60 días NO se puede insertar desde el cliente. Hace falta una migración nueva con una función `security definer` (`set search_path = ''`, `revoke execute ... from public, anon`, grant solo a authenticated) que inserte los datos de ejemplo para `auth.uid()`, solo si el usuario no tiene hábitos (idempotente). Se llama por RPC desde una Server Action. La revisión de seguridad de esa función es obligatoria (D-06). La migración se aplica con el OK del humano.
 - [x] **T10: Landing pública con el CTA de la demo** (S): SPEC F1. Heredado de T05-r1: la portada enlaza a /login y a /registro.
   - `/` responde 200 sin sesión y es estática (no lee cookies ni datos del usuario).
-  - Contenido: h1 «Eslabón», el lema «No rompas la cadena.», una explicación de 1 o 2 frases y 3 puntos con estos títulos exactos: «Marca cada día», «Mira crecer tu racha» y «Tus datos son solo tuyos».
+  - Contenido: h1 «Inercia», el lema «No rompas la cadena.», una explicación de 1 o 2 frases y 3 puntos con estos títulos exactos: «Marca cada día», «Mira crecer tu racha» y «Tus datos son solo tuyos».
   - Acciones: el botón «Probar con la cuenta demo» (la misma Server Action `signInDemo` de T05 → `/app` con la demo) y los enlaces «Entrar» (→ /login) y «Crear cuenta» (→ /registro).
-  - `<title>` «Eslabón · No rompas la cadena» y una `meta description` en español.
+  - `<title>` «Inercia · No rompas la cadena» y una `meta description` en español.
   - D-10 en el botón demo (un 500 → el genérico, sin perder la página). D-11 (axe y teclado). D-12 (375 px, 44×44).
 - [x] **T11: Pulido visual (identidad de cadena y eslabones) y accesibilidad** (M): D-11 y D-12 en todas las páginas.
   - Dirección visual (Orquestador con la skill impeccable, modo *polish*: se conserva la identidad actual, con la paleta verde, la estructura y los textos; las capturas de partida están revisadas):
@@ -102,7 +102,7 @@
     3. **Tarjeta del hábito en escritorio (≥ 768 px):** dos columnas alineadas arriba; a la izquierda, la fila de días y justo debajo la `<dl>`; a la derecha, el mapa. Sin el hueco vertical actual entre los días y las estadísticas. En móvil, todo apilado como ahora.
     4. **«Renombrar» y «Borrar» como botones de icono** (SVG propio, mismo trazo, `aria-hidden`), de 44×44, con el mismo nombre accesible («Renombrar <nombre>» / «Borrar <nombre>») y `title` con ese mismo texto. Así el nombre del hábito no se parte en móvil.
     5. **Landing:** fuera las 3 tarjetas iguales (un patrón genérico que la skill veta). En su lugar, una **vista previa estática del producto**: un hábito de ejemplo («Leer 20 minutos») con su fila de 7 días (solo las iniciales L…D, sin fechas, porque la página es estática) y un mapa pequeño con un patrón fijo. La vista previa lleva `aria-hidden` o `role="img"` con un nombre que NO empiece por «Historial de 12 semanas de». Los 3 puntos (los mismos títulos `h2` y los mismos textos) como lista ligera, sin cajas: título y una línea, separados por espacio o por una regla fina. La landing sigue estática (○).
-    6. **Marca:** un glifo de eslabón en SVG propio junto a «Eslabón» en la cabecera de /app y en la tarjeta de auth, y el mismo glifo como favicon (`src/app/icon.svg`): `/icon.svg` responde 200 y deja de haber 404 de favicon.
+    6. **Marca:** un glifo de eslabón en SVG propio junto a «Inercia» en la cabecera de /app y en la tarjeta de auth, y el mismo glifo como favicon (`src/app/icon.svg`): `/icon.svg` responde 200 y deja de haber 404 de favicon.
     7. **Superficies del navegador:** `::selection` y `caret-color` con la paleta; `accent-color` en los radios; `font-variant-numeric: tabular-nums` en las cifras de las estadísticas y en los números de los días; `text-underline-offset` en los enlaces; `color-scheme: light`.
     8. **Un solo momento de movimiento:** al marcar un día, el botón se rellena con una transición breve (≤ 200 ms, ease-out, desde un estado ya visible). Con `prefers-reduced-motion: reduce`, sin animación. Nada más se anima.
     9. **Prohibido** (suelo de calidad de impeccable): texto con degradado, glassmorphism decorativo, bordes laterales de color de más de 1 px, sombras duras desplazadas, emoji como iconos, *eyebrows*/*kickers* sobre los títulos y tarjetas anidadas. Los textos secundarios con un contraste de 4.5:1 o más (nada de grises más claros que neutral-500 sobre blanco).
@@ -126,7 +126,7 @@
   - **Anuncio [P2, a11y]:** una región `aria-live="polite"` anuncia «Racha actual de <hábito>: N días» cuando la racha cambia por una acción del usuario (no al cargar la página).
   - **Selector de color:** a 1280 los 6 colores caben en una fila (sin «Violeta» huérfana); a 375, en una rejilla ordenada.
 - [x] **T11c: Landing y detalles menores** (S). Mismo origen.
-  - El h1 lleva el glifo `aria-hidden` (su nombre accesible sigue siendo exactamente «Eslabón»).
+  - El h1 lleva el glifo `aria-hidden` (su nombre accesible sigue siendo exactamente «Inercia»).
   - Tercer punto, el mismo título, con el texto en lenguaje de usuario: «Nadie más ve tus hábitos: cada cuenta solo puede leer y editar los suyos.».
   - CTA final tras la lista: un enlace «Empieza tu cadena» → /registro (con un nombre distinto de los que ya existen, para no duplicar los roles que usan los tests).
   - La vista previa imita la app: 7 días que terminan en «Hoy» (las iniciales de una semana fija, sin dígitos), la cadena dibujada entre los días consecutivos y el mapa con las etiquetas L/X/V. Sigue `aria-hidden` y estática.
@@ -201,9 +201,9 @@
   - **Comandos (textos exactos):**
     - `/start <código>` y `/vincular <código>`:
       - el código se normaliza (mayúsculas, sin espacios) antes de la RPC;
-      - 'linked' → «¡Listo! Tu cuenta de Eslabón está vinculada. Si no has sido tú, envía /desvincular.»;
+      - 'linked' → «¡Listo! Tu cuenta de Inercia está vinculada. Si no has sido tú, envía /desvincular.»;
       - 'invalid_code' → «El código no es válido o ha caducado. Genera otro en la app.».
-    - `/start` sin código → «Hola, soy el bot de Eslabón. Para empezar, vincula tu cuenta desde la app con «Vincular con Telegram».».
+    - `/start` sin código → «Hola, soy el bot de Inercia. Para empezar, vincula tu cuenta desde la app con «Vincular con Telegram».».
     - `/vincular` sin código → «Envía /vincular seguido del código que te da la app.».
     - `/hoy`:
       - sin vínculo → «Primero vincula tu cuenta desde la app con «Vincular con Telegram».»;
@@ -243,8 +243,8 @@
   - Heredado de T21: la landing (`src/app/page.tsx`) deja de decir «puedes corregir los últimos 7 días» (S-3) y el `it` de `src/lib/dates.test.ts:142` deja de hablar de «7 días editables» (S-1).
   - D-05, D-10 (500 → genérico, doble clic), D-11 (axe y teclado), D-12 (375 px, 44×44) y la caché `private, no-store` también en `/app/habitos/**`.
 - [x] **T23: App instalable (PWA) (S, UI mínima).** Origen: sugerencia del Orquestador aprobada por delegación del humano.
-  - `src/app/manifest.ts`: name y short_name «Eslabón», la descripción de la landing, `lang: "es"`, `start_url: "/app"`, `display: "standalone"`, `background_color` y `theme_color` de la identidad, e iconos PNG de 192 y 512 (y uno 512 `maskable`) generados a partir de `icon.svg`, sin dependencias nuevas. `apple-icon` de 180. `themeColor` en el viewport.
-  - Heredado de T22-r1: S-1 `prefetch={false}` en el enlace «Historial» de cada tarjeta (cada prefetch pasa por la consulta del proxy); S-2 la marca «Eslabón» también en el 404 general; S-3 si el hábito ya no existe al marcar desde el historial, el aviso ofrece el enlace a «Tus hábitos».
+  - `src/app/manifest.ts`: name y short_name «Inercia», la descripción de la landing, `lang: "es"`, `start_url: "/app"`, `display: "standalone"`, `background_color` y `theme_color` de la identidad, e iconos PNG de 192 y 512 (y uno 512 `maskable`) generados a partir de `icon.svg`, sin dependencias nuevas. `apple-icon` de 180. `themeColor` en el viewport.
+  - Heredado de T22-r1: S-1 `prefetch={false}` en el enlace «Historial» de cada tarjeta (cada prefetch pasa por la consulta del proxy); S-2 la marca «Inercia» también en el 404 general; S-3 si el hábito ya no existe al marcar desde el historial, el aviso ofrece el enlace a «Tus hábitos».
   - Aceptación: `/manifest.webmanifest` responde 200 con esos campos; cada icono responde 200 `image/png` con su tamaño real; el HTML enlaza el manifest; el proxy no los redirige.
 - [x] **T24: Revisión de seguridad final.** Heredado de T23-r1 para la ronda de correcciones: S-1 llevar el foco al aviso o a «Tus hábitos» tras «Ese hábito ya no existe.»; S-2 `BRAND_DESCRIPTION` también en la description del layout raíz. Una auditoría independiente (agente security-auditor, solo lectura) de todo el repo: webhook, RPC del bot, Server Actions, RLS, cabeceras, secretos. Los hallazgos que se acepten se corrigen con el ciclo Develop → Testing; los que no, se documentan con su motivo.
 - [x] **T25: README final con capturas** (Orquestador): capturas reales de la landing, /app y el historial, la sección del bot (incluida la nota de que la demo es compartida: el último que la vincula se la queda), la PWA, el historial completo en «Decisiones» y las cifras de tests al día.
@@ -296,7 +296,7 @@
 - [x] **T30: Revisión final de toda la documentación** (autor: el Orquestador; revisa Testing en el modo 2). README.md, SPEC.md, CLAUDE.md, los dos agentes, tasks/ (plan, todo y la auditoría de T24), el índice de docs/revisiones y .env.example: veraces frente al código, las migraciones y el historial, completos, sin contradicciones ni enlaces rotos, y sin secretos (D-04; tampoco la contraseña de la cuenta privada de evaluación). Sin pasar la suite E2E ni escribir en la demo, porque crearía cuentas justo antes de entregar. `npm run check` sí.
 
 ## Fase 10: «Inercia», identidad propia y experiencia espectacular (pedido por el humano el 2026-11-29)
-> El humano encontró en Play Store una app llamada «Eslabón: habits tracker». Para que nadie piense en un plagio, la app se renombra a **Inercia** («Lo difícil es empezar. Después, todo empuja.») con identidad propia, y se remata el estilo con las skills *impeccable* y *emil-design-eng*: animaciones, transiciones, scrollytelling y 3D. Decisiones del humano: el cambio de nombre llega a **todo**, también a los documentos del historial (docs/revisiones, tasks); 3D real con **three.js + React Three Fiber solo en la portada** (carga diferida, imagen de respaldo y respeto a «movimiento reducido»); la app (/app) se queda ligera, con animaciones CSS.
+> El humano encontró en Play Store otra app de hábitos con el mismo nombre de trabajo que esta. Para que nadie piense en un plagio, la app se renombra a **Inercia** («Lo difícil es empezar. Después, todo empuja.») con identidad propia, y se remata el estilo con las skills *impeccable* y *emil-design-eng*: animaciones, transiciones, scrollytelling y 3D. Decisiones del humano: el cambio de nombre llega a **todo**, también a los documentos del historial (docs/revisiones, tasks); 3D real con **three.js + React Three Fiber solo en la portada** (carga diferida, imagen de respaldo y respeto a «movimiento reducido»); la app (/app) se queda ligera, con animaciones CSS.
 
 **Concepto:** cada día cumplido añade impulso; la racha es velocidad. Los días seguidos dejan de ser «eslabones de una cadena» y pasan a ser un **tramo de impulso**. El 3D de la portada es una esfera que rueda y acelera sobre una pista hecha de días, y el scroll la empuja mientras cuenta la app.
 

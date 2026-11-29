@@ -1,4 +1,4 @@
-# Spec: «Eslabón», tracker de hábitos hecho por un equipo de 3 agentes
+# Spec: «Inercia», tracker de hábitos hecho por un equipo de 3 agentes
 
 > Documento vivo. Si cambia una decisión, se actualiza aquí **antes** de tocar el código.
 
@@ -6,7 +6,7 @@
 
 **Qué entrega la prueba:** un proyecto Next.js construido por tres agentes de Claude Code (Orquestador, Develop y Testing), con base de datos Supabase gratuita y publicado en Vercel en una URL **pública** de producción.
 
-**La app:** «Eslabón» («no rompas la cadena»: cada día cumplido es un eslabón) sirve para crear hábitos diarios, marcarlos cada día y ver la constancia (racha actual, mejor racha, % de cumplimiento y un mapa de calor). Cada usuario ve **solo sus datos**.
+**La app:** «Inercia» («Lo difícil es empezar. Después, todo empuja.»: cada día cumplido suma impulso y la racha es la velocidad) sirve para crear hábitos diarios, marcarlos cada día y ver la constancia (racha actual, mejor racha, % de cumplimiento y un mapa de calor). Cada usuario ve **solo sus datos**.
 - **Historial completo:** cada hábito tiene un calendario mensual para completar cualquier día pasado.
 - **Bot de Telegram:** hace todo lo de la web desde el chat. Es la integración con otro sistema.
 - **PWA:** la app se puede instalar en el móvil.
@@ -167,5 +167,5 @@ export function currentStreak(days: ReadonlySet<string>, today: string): number 
 ## 12. Preguntas abiertas
 
 1. ~~Las 4 preguntas de la entrega~~ → respondidas (T16).
-2. ~~Nombre~~ → **Eslabón** (decidido). Repo: `github.com/19Jvb/eslabon`.
+2. ~~Nombre~~ → **Inercia** (decidido). Repo: `github.com/19Jvb/eslabon`.
 3. ~~GitHub~~ → `19Jvb` (decidido).
