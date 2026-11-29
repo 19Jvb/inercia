@@ -3,18 +3,18 @@ import { botUsername, telegramApiBase, telegramStartLink } from "@/lib/telegram"
 
 describe("telegramStartLink", () => {
   it("el enlace profundo del bot con el código en start", () => {
-    expect(telegramStartLink("EslabonHabitsBot", "AB12CD34")).toBe("https://t.me/EslabonHabitsBot?start=AB12CD34");
+    expect(telegramStartLink("InerciaHabitsBot", "AB12CD34")).toBe("https://t.me/InerciaHabitsBot?start=AB12CD34");
   });
 });
 
 describe("botUsername", () => {
   it("deja el usuario tal cual si ya está limpio", () => {
-    expect(botUsername("EslabonHabitsBot")).toBe("EslabonHabitsBot");
+    expect(botUsername("InerciaHabitsBot")).toBe("InerciaHabitsBot");
   });
 
   it("quita los espacios y la @ inicial", () => {
-    expect(botUsername("  @EslabonHabitsBot \n")).toBe("EslabonHabitsBot");
-    expect(botUsername("@EslabonHabitsBot")).toBe("EslabonHabitsBot");
+    expect(botUsername("  @InerciaHabitsBot \n")).toBe("InerciaHabitsBot");
+    expect(botUsername("@InerciaHabitsBot")).toBe("InerciaHabitsBot");
   });
 
   it("vacío si falta o solo hay espacios o la @", () => {

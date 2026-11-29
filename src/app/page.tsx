@@ -6,7 +6,7 @@ import { ProductPreview } from "@/app/product-preview";
 import { buttonBase } from "@/app/ui";
 
 // The description is the root layout's.
-export const metadata: Metadata = { title: { absolute: "Eslabón · No rompas la cadena" } };
+export const metadata: Metadata = { title: { absolute: "Inercia · Lo difícil es empezar. Después, todo empuja." } };
 
 const points = [
   {
@@ -29,12 +29,12 @@ export default function Home() {
       <section className="mx-auto w-full max-w-2xl px-4 pt-16 pb-12 text-center sm:pt-24">
         <h1 className="flex items-center justify-center gap-3 text-5xl font-bold tracking-tight text-emerald-800 sm:text-6xl">
           <BrandGlyph />
-          Eslabón
+          Inercia
         </h1>
-        <p className="mt-3 text-xl font-semibold text-neutral-900 sm:text-2xl">No rompas la cadena.</p>
+        <p className="mt-3 text-xl font-semibold text-neutral-900 sm:text-2xl">Lo difícil es empezar. Después, todo empuja.</p>
         <p className="mx-auto mt-4 max-w-xl text-lg text-pretty text-neutral-700">
-          Crea tus hábitos diarios y márcalos cada día que los cumplas. Cada día cumplido es un eslabón más de tu
-          cadena.
+          Crea tus hábitos diarios y márcalos cada día que los cumplas. Cada día cumplido suma impulso, y fallar uno
+          frena, pero no borra lo andado.
         </p>
         <div className="mx-auto mt-8 flex max-w-sm flex-col gap-3">
           <DemoButton className="bg-emerald-700 text-white hover:bg-emerald-800" />
@@ -64,7 +64,7 @@ export default function Home() {
       </ul>
 
       <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 px-4 pb-20 text-center">
-        <p className="text-lg text-pretty text-neutral-700">El primer eslabón puede ser el de hoy.</p>
+        <p className="text-lg text-pretty text-neutral-700">El primer empujón puede ser el de hoy.</p>
         <Link href="/registro" className={`${buttonBase} bg-emerald-700 text-white hover:bg-emerald-800`}>
           Empieza tu cadena
         </Link>

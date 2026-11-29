@@ -4,8 +4,8 @@ import { BRAND_COLOR, BRAND_DESCRIPTION } from "@/app/brand-glyph";
 // Enough to install the app; no service worker, so nothing private is cached offline.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Eslabón",
-    short_name: "Eslabón",
+    name: "Inercia",
+    short_name: "Inercia",
     description: BRAND_DESCRIPTION,
     lang: "es",
     start_url: "/app",

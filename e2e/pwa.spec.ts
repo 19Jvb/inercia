@@ -50,12 +50,12 @@ const find = (icons: Icon[], size: string, purpose: "any" | "maskable") =>
   icons.filter((i) => i.sizes === size && i.type === "image/png" && purposes(i).join(" ") === purpose);
 
 test.describe("manifest", () => {
-  test("/manifest.webmanifest: 200 con un JSON con name y short_name «Eslabón», description, lang es, start_url /app, display standalone, colores hex e iconos PNG 192 y 512 (any) y 512 (maskable)", async ({ baseURL }) => {
+  test("/manifest.webmanifest: 200 con un JSON con name y short_name «Inercia», description, lang es, start_url /app, display standalone, colores hex e iconos PNG 192 y 512 (any) y 512 (maskable)", async ({ baseURL }) => {
     const request = await playwrightRequest.newContext({ baseURL, storageState: NO_SESSION });
     try {
       const m = await getManifest(request);
-      expect(m.name, "name").toBe("Eslabón");
-      expect(m.short_name, "short_name").toBe("Eslabón");
+      expect(m.name, "name").toBe("Inercia");
+      expect(m.short_name, "short_name").toBe("Inercia");
       expect(typeof m.description === "string" && m.description.trim().length > 0, "description no vacía").toBe(true);
       expect(m.lang, "lang").toBe("es");
       expect(m.start_url, "start_url").toBe("/app");

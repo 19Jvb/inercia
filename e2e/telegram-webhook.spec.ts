@@ -20,9 +20,9 @@ import {
 const HOOK = "/api/telegram/webhook";
 const HEADER = "X-Telegram-Bot-Api-Secret-Token";
 
-const LINKED = "¡Listo! Tu cuenta de Eslabón está vinculada. Si no has sido tú, envía /desvincular.";
+const LINKED = "¡Listo! Tu cuenta de Inercia está vinculada. Si no has sido tú, envía /desvincular.";
 const INVALID = "El código no es válido o ha caducado. Genera otro en la app.";
-const HELLO = "Hola, soy el bot de Eslabón. Para empezar, vincula tu cuenta desde la app con «Vincular con Telegram».";
+const HELLO = "Hola, soy el bot de Inercia. Para empezar, vincula tu cuenta desde la app con «Vincular con Telegram».";
 const NO_CODE = "Envía /vincular seguido del código que te da la app.";
 const LINK_FIRST = "Primero vincula tu cuenta desde la app con «Vincular con Telegram».";
 const NO_HABITS = "Aún no tienes hábitos. Créalos en la app.";
@@ -123,7 +123,7 @@ function callback(chat: number, data: string, messageId: number) {
         message: {
           message_id: messageId,
           date: Math.floor(Date.now() / 1000),
-          from: { id: 7_000_000_000, is_bot: true, first_name: "Eslabón" },
+          from: { id: 7_000_000_000, is_bot: true, first_name: "Inercia" },
           chat: { id: chat, type: "private", first_name: "E2E" },
           text: "Tus hábitos de hoy",
         },

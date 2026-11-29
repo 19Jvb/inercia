@@ -22,18 +22,18 @@ import {
 // Nota: los logins de este archivo son pocos a propósito (Supabase limita los inicios de sesión por IP).
 
 test.describe("páginas de acceso", () => {
-  test("/login: Email, Contraseña, «Entrar», «Probar con la cuenta demo» y título «Entrar · Eslabón»", async ({ page }) => {
+  test("/login: Email, Contraseña, «Entrar», «Probar con la cuenta demo» y título «Entrar · Inercia»", async ({ page }) => {
     await page.goto("/login");
-    await expect(page).toHaveTitle("Entrar · Eslabón");
+    await expect(page).toHaveTitle("Entrar · Inercia");
     await expect(field(page, "Email")).toBeVisible();
     await expect(field(page, "Contraseña")).toHaveAttribute("type", "password");
     await expect(button(page, "Entrar")).toBeVisible();
     await expect(button(page, "Probar con la cuenta demo")).toBeVisible();
   });
 
-  test("/registro: Email, Contraseña, «Crear cuenta», «Probar con la cuenta demo» y título «Crear cuenta · Eslabón»", async ({ page }) => {
+  test("/registro: Email, Contraseña, «Crear cuenta», «Probar con la cuenta demo» y título «Crear cuenta · Inercia»", async ({ page }) => {
     await page.goto("/registro");
-    await expect(page).toHaveTitle("Crear cuenta · Eslabón");
+    await expect(page).toHaveTitle("Crear cuenta · Inercia");
     await expect(field(page, "Email")).toBeVisible();
     await expect(field(page, "Contraseña")).toHaveAttribute("type", "password");
     await expect(button(page, "Crear cuenta")).toBeVisible();
@@ -73,7 +73,7 @@ test.describe("login", () => {
     await expect(page).toHaveURL(LOGIN_URL);
   });
 
-  test("solo con teclado: entra en /app con h1 «Tus hábitos», el email visible y título «Tus hábitos · Eslabón»", async ({ page }) => {
+  test("solo con teclado: entra en /app con h1 «Tus hábitos», el email visible y título «Tus hábitos · Inercia»", async ({ page }) => {
     const email = env("E2E_USER_EMAIL");
     await page.goto("/login");
     await tabTo(page, field(page, "Email"));
@@ -85,7 +85,7 @@ test.describe("login", () => {
     await expect(page).toHaveURL(APP_URL);
     await expect(heading(page)).toBeVisible();
     await expect(page.getByText(email).first()).toBeVisible();
-    await expect(page).toHaveTitle("Tus hábitos · Eslabón");
+    await expect(page).toHaveTitle("Tus hábitos · Inercia");
   });
 
   test("doble clic en «Entrar»: un solo envío, botón deshabilitado mientras envía, y ?next= se ignora (siempre /app)", async ({ page }) => {

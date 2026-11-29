@@ -17,9 +17,10 @@ import {
 // los datos de ejemplo que verán los evaluadores. El resto de envíos se interceptan y no llegan al servidor.
 
 const DEMO = "Probar con la cuenta demo";
+const LEMA = "Lo difícil es empezar. Después, todo empuja.";
 const POINTS = ["Marca cada día", "Mira crecer tu racha", "Tus datos son solo tuyos"];
 const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
-const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Eslabón", exact: true });
+const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Inercia", exact: true });
 
 withSession("/ es estática: 200 sin sesión, la misma respuesta con la cookie de sesión y sin el email de nadie", async ({ session, baseURL }) => {
   const get = async (storageState?: typeof session.storageState) => {
@@ -43,28 +44,29 @@ withSession("/ es estática: 200 sin sesión, la misma respuesta con la cookie d
 });
 
 anonymous.describe("portada sin sesión", () => {
-  anonymous("contenido: h1 «Eslabón», el lema, una explicación de 1 o 2 frases y los 3 puntos", async ({ page }) => {
+  anonymous("contenido: h1 «Inercia», el lema, una explicación de 1 o 2 frases y los 3 puntos", async ({ page }) => {
     await page.goto("/");
     await expect(brand(page)).toBeVisible();
-    await expect(page.getByText("No rompas la cadena.", { exact: true })).toBeVisible();
+    await expect(page.getByText(LEMA, { exact: true })).toBeVisible();
     for (const title of POINTS) {
       await expect(page.getByRole("heading", { name: title, exact: true }), `punto «${title}»`).toBeVisible();
     }
     // La explicación: un párrafo (que no es el lema) antes del primer punto, de 1 o 2 frases.
     const first = page.getByRole("heading", { name: POINTS[0], exact: true });
-    const sentences = await first.evaluate((point) =>
+    const sentences = await first.evaluate((point, lema) =>
       [...document.querySelectorAll("p")]
         .filter((p) => p.compareDocumentPosition(point) & Node.DOCUMENT_POSITION_FOLLOWING)
         .map((p) => (p.textContent ?? "").replace(/\s+/g, " ").trim())
-        .filter((text) => text !== "No rompas la cadena." && text.length >= 20)
+        .filter((text) => text !== lema && text.length >= 20)
         .map((text) => (text.match(/[.!?…](?=\s|$)/g) ?? []).length),
+      LEMA,
     );
     expect(sentences.some((n) => n >= 1 && n <= 2), "un <p> de 1 o 2 frases antes de «Marca cada día»").toBe(true);
   });
 
-  anonymous("<title> «Eslabón · No rompas la cadena» y una meta description en español", async ({ page }) => {
+  anonymous("<title> «Inercia · Lo difícil es empezar. Después, todo empuja.» y una meta description en español", async ({ page }) => {
     await page.goto("/");
-    await expect(page).toHaveTitle("Eslabón · No rompas la cadena");
+    await expect(page).toHaveTitle("Inercia · Lo difícil es empezar. Después, todo empuja.");
     const description = page.locator('meta[name="description"]');
     await expect(description).toHaveCount(1);
     const content = ((await description.getAttribute("content")) ?? "").trim();

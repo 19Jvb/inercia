@@ -5,9 +5,9 @@ const CHAT = 8_123_456_789_012_345;
 const ID_A = "3f1c2a4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b";
 const ID_B = "9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d";
 
-const LINKED = "¡Listo! Tu cuenta de Eslabón está vinculada. Si no has sido tú, envía /desvincular.";
+const LINKED = "¡Listo! Tu cuenta de Inercia está vinculada. Si no has sido tú, envía /desvincular.";
 const INVALID = "El código no es válido o ha caducado. Genera otro en la app.";
-const HELLO = "Hola, soy el bot de Eslabón. Para empezar, vincula tu cuenta desde la app con «Vincular con Telegram».";
+const HELLO = "Hola, soy el bot de Inercia. Para empezar, vincula tu cuenta desde la app con «Vincular con Telegram».";
 const NO_CODE = "Envía /vincular seguido del código que te da la app.";
 const LINK_FIRST = "Primero vincula tu cuenta desde la app con «Vincular con Telegram».";
 const NO_HABITS = "Aún no tienes hábitos. Créalos en la app.";
@@ -120,8 +120,8 @@ describe("handleUpdate: vincular", () => {
     expect(body.text).toBe(LINKED);
   });
 
-  it("acepta el comando con la mención del bot (/start@EslabonHabitsBot)", async () => {
-    const { deps } = await reply("/start@EslabonHabitsBot AB12CD34");
+  it("acepta el comando con la mención del bot (/start@InerciaHabitsBot)", async () => {
+    const { deps } = await reply("/start@InerciaHabitsBot AB12CD34");
     expect(deps.rpc.link).toHaveBeenCalledWith("AB12CD34", CHAT);
   });
 

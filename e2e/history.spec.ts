@@ -247,7 +247,7 @@ test.describe("la página de historial", () => {
     const card = await readStats(page, name);
 
     await openHistory(page, id, name);
-    await expect(page).toHaveTitle(new RegExp(`^Historial de ${name}( · Eslabón)?$`));
+    await expect(page).toHaveTitle(new RegExp(`^Historial de ${name}( · Inercia)?$`));
     await expectPageStats(page, await marked(api, id), today);
     expect(await statsIn(page.locator("body")), "las mismas cifras que la tarjeta").toEqual(card);
 
@@ -561,7 +561,7 @@ test.describe("404, sesión y caché", () => {
     }
   });
 
-  test("S-2 (T23): una ruta que no existe (/no-existe, con sesión y sin ella) → 404 con «No encontramos esta página.», la marca «Eslabón» y «Ir al inicio» → /", async ({ page, browser, baseURL }) => {
+  test("S-2 (T23): una ruta que no existe (/no-existe, con sesión y sin ella) → 404 con «No encontramos esta página.», la marca «Inercia» y «Ir al inicio» → /", async ({ page, browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, storageState: NO_SESSION });
     try {
       for (const [who, target] of [
@@ -571,7 +571,7 @@ test.describe("404, sesión y caché", () => {
         const response = await target.goto("/no-existe");
         expect(response?.status(), `${who}: estado HTTP`).toBe(404);
         await expect(target.getByText(PAGE_NOT_FOUND, { exact: true }), who).toBeVisible();
-        await expect(target.getByText("Eslabón", { exact: true }).first(), `${who}: la marca`).toBeVisible();
+        await expect(target.getByText("Inercia", { exact: true }).first(), `${who}: la marca`).toBeVisible();
         const home = link(target, "Ir al inicio");
         await expect(home, who).toHaveAttribute("href", "/");
         await home.click();

@@ -9,7 +9,7 @@ const display = Bricolage_Grotesque({ subsets: ["latin"], display: "swap", varia
 const body = Instrument_Sans({ subsets: ["latin"], display: "swap", variable: "--font-instrument" });
 
 export const metadata: Metadata = {
-  title: { default: "Eslabón", template: "%s · Eslabón" },
+  title: { default: "Inercia", template: "%s · Inercia" },
   description: BRAND_DESCRIPTION,
 };
 

@@ -32,18 +32,18 @@ const PRIVACY = "Nadie más ve tus hábitos: cada cuenta solo puede leer y edita
 const CTA = "Empieza tu cadena";
 const EMPTY = "Aún no tienes hábitos. Crea el primero en «Nuevo hábito».";
 const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
-const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Eslabón", exact: true });
+const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Inercia", exact: true });
 const point = (page: Page, title: string) =>
   page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name: title, exact: true }) });
 
 // ---------------------------------------------------------------- Landing
 
 anonymous.describe("T11c · landing", () => {
-  anonymous("el h1 lleva un glifo <svg aria-hidden> visible y su nombre accesible sigue siendo exactamente «Eslabón»", async ({ page }) => {
+  anonymous("el h1 lleva un glifo <svg aria-hidden> visible y su nombre accesible sigue siendo exactamente «Inercia»", async ({ page }) => {
     await page.goto("/");
     const h1 = brand(page);
     await expect(h1).toBeVisible();
-    await expect(h1).toHaveAccessibleName("Eslabón");
+    await expect(h1).toHaveAccessibleName("Inercia");
     const svgs = await h1.locator("svg").evaluateAll((els) =>
       els.map((s) => ({ hidden: s.closest('[aria-hidden="true"]') !== null, w: s.getBoundingClientRect().width, h: s.getBoundingClientRect().height })),
     );
@@ -130,12 +130,12 @@ anonymous.describe("T11c · /login y /registro", () => {
     ["/login", "Entrar"],
     ["/registro", "Crear cuenta"],
   ] as const) {
-    anonymous(`${path}: el enlace del logo «Eslabón» mide 44 px de alto o más (escritorio y 375 px)`, async ({ page }) => {
+    anonymous(`${path}: el enlace del logo «Inercia» mide 44 px de alto o más (escritorio y 375 px)`, async ({ page }) => {
       for (const width of [1280, 375]) {
         await page.setViewportSize({ width, height: 812 });
         await page.goto(path);
-        const logo = link(page, "Eslabón");
-        await expect(logo, "un enlace «Eslabón»").toHaveCount(1);
+        const logo = link(page, "Inercia");
+        await expect(logo, "un enlace «Inercia»").toHaveCount(1);
         const box = (await logo.boundingBox())!;
         expect(box.height, `a ${width}: alto del enlace del logo`).toBeGreaterThanOrEqual(44);
         expect(box.width, `a ${width}: ancho del enlace del logo`).toBeGreaterThanOrEqual(44);

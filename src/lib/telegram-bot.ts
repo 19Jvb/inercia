@@ -45,7 +45,7 @@ type View = { text: string; reply_markup?: { inline_keyboard: Button[][] } };
 // What a pressed button does: the text of its answerCallbackQuery (none: just stop the spinner) and the new message.
 type Outcome = { answer?: string; view?: View };
 
-const HELLO = "Hola, soy el bot de Eslabón. Para empezar, vincula tu cuenta desde la app con «Vincular con Telegram».";
+const HELLO = "Hola, soy el bot de Inercia. Para empezar, vincula tu cuenta desde la app con «Vincular con Telegram».";
 const LINK_FIRST = "Primero vincula tu cuenta desde la app con «Vincular con Telegram».";
 const HELP = [
   "Esto es lo que puedo hacer:",
@@ -54,7 +54,7 @@ const HELP = [
   "/nuevo <nombre>: crea un hábito",
   "/ejemplo: carga los datos de ejemplo si aún no tienes hábitos",
   "/cancelar: cancela lo que estés haciendo (crear o renombrar un hábito)",
-  "/vincular <código>: vincula tu cuenta de Eslabón con el código de la app",
+  "/vincular <código>: vincula tu cuenta de Inercia con el código de la app",
   "/desvincular: desvincula tu cuenta",
   "/ayuda: esta lista",
 ].join("\n");
@@ -155,7 +155,7 @@ async function onCommand(name: string, arg: string, chatId: number, rpc: BotRpc)
     return {
       text:
         result === "linked"
-          ? "¡Listo! Tu cuenta de Eslabón está vinculada. Si no has sido tú, envía /desvincular."
+          ? "¡Listo! Tu cuenta de Inercia está vinculada. Si no has sido tú, envía /desvincular."
           : "El código no es válido o ha caducado. Genera otro en la app.",
     };
   }

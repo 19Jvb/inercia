@@ -1,7 +1,7 @@
 // The brand: its colour (theme-color, manifest and icons), its one-line pitch (every page's description and the manifest) and its mark.
 export const BRAND_COLOR = "#047857";
 export const BRAND_DESCRIPTION =
-  "Crea tus hábitos diarios, márcalos cada día y mira crecer tu racha. Prueba la cuenta demo sin registrarte.";
+  "Crea tus hábitos diarios, márcalos cada día y deja que la racha te empuje. Prueba la cuenta demo sin registrarte.";
 
 // Two chain links on a 24 grid; the same drawing is the favicon (icon.svg) and the app icons (app-icon.tsx).
 export const brandLinks = (
@@ -24,7 +24,7 @@ export function BrandName() {
   return (
     <span className="inline-flex items-center gap-2 font-display text-lg font-bold text-emerald-800">
       <BrandGlyph />
-      Eslabón
+      Inercia
     </span>
   );
 }

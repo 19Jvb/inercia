@@ -13,9 +13,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             className={`inline-flex min-h-11 items-center gap-2 rounded px-1 font-display text-2xl font-bold text-emerald-800 ${focusRing}`}
           >
             <BrandGlyph />
-            Eslabón
+            Inercia
           </Link>
-          <p className="mt-1 text-sm text-neutral-600">No rompas la cadena.</p>
+          <p className="mt-1 text-sm text-neutral-600">Lo difícil es empezar. Después, todo empuja.</p>
         </header>
         {children}
       </div>

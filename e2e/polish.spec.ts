@@ -52,7 +52,7 @@ function watchGoogleFonts(page: Page) {
 
 // ---------------------------------------------------------------- Páginas públicas (sin sesión, sin logins)
 
-const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Eslabón", exact: true });
+const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Inercia", exact: true });
 const POINTS = ["Marca cada día", "Mira crecer tu racha", "Tus datos son solo tuyos"];
 
 anonymous.describe("T11 · páginas públicas", () => {
@@ -178,7 +178,7 @@ anonymous.describe("T11 · páginas públicas", () => {
     expect(missing, "404 al cargar las páginas").toEqual([]);
   });
 
-  anonymous("6 · la tarjeta de auth (/login) lleva el glifo SVG junto a «Eslabón», decorativo (aria-hidden)", async ({ page }) => {
+  anonymous("6 · la tarjeta de auth (/login) lleva el glifo SVG junto a «Inercia», decorativo (aria-hidden)", async ({ page }) => {
     await page.goto("/login");
     await expectBrandGlyph(page);
   });
@@ -246,16 +246,16 @@ anonymous.describe("T11 · páginas públicas", () => {
   }
 });
 
-/** El glifo de marca: un <svg> aria-hidden en el mismo elemento que «Eslabón» o en su padre. */
+/** El glifo de marca: un <svg> aria-hidden en el mismo elemento que «Inercia» o en su padre. */
 async function expectBrandGlyph(page: Page) {
-  const word = page.getByText("Eslabón", { exact: true }).first();
+  const word = page.getByText("Inercia", { exact: true }).first();
   await expect(word).toBeVisible();
   const glyphs = await word.evaluate((el) =>
     [...(el.querySelector("svg") ? [el] : [el.parentElement!])].flatMap((n) =>
       [...n.querySelectorAll("svg")].map((svg) => svg.getAttribute("aria-hidden")),
     ),
   );
-  expect(glyphs.length, "un <svg> junto a «Eslabón»").toBeGreaterThan(0);
+  expect(glyphs.length, "un <svg> junto a «Inercia»").toBeGreaterThan(0);
   expect(glyphs, "el glifo es decorativo (aria-hidden=true)").toContain("true");
 }
 
@@ -279,7 +279,7 @@ test.describe("T11 · /app", () => {
     return names;
   }
 
-  test("1 · /app: h1 en Bricolage Grotesque, texto en Instrument Sans, ninguna petición a Google Fonts, <link rel=icon> y el glifo junto a «Eslabón»", async ({ page }) => {
+  test("1 · /app: h1 en Bricolage Grotesque, texto en Instrument Sans, ninguna petición a Google Fonts, <link rel=icon> y el glifo junto a «Inercia»", async ({ page }) => {
     const google = watchGoogleFonts(page);
     await openApp(page);
     expect(await families(heading(page)), "font-family del h1").toContain("bricolagegrotesque");
