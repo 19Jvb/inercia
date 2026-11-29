@@ -303,5 +303,32 @@
 - [x] **T31: Dirección de identidad (Orquestador con *impeccable*):** (hecha el 2026-11-29: PRODUCT.md en la raíz; el humano eligió en la página de decisión de *impeccable* el mundo **Velódromo** —pista peraltada de lamas de madera, líneas de pista azul, negra y roja, marcador de vueltas—; el contrato de dirección vive en `.impeccable/surfaces/` (local) y se resume en SPEC; DESIGN.md lo escribe el documentador de *impeccable* al terminar T34) PRODUCT.md y DESIGN.md con el nombre, el tono, la paleta, la tipografía, el lenguaje de movimiento (*emil-design-eng*) y el guion del scrollytelling de la portada. Sin código.
 - [x] **T32: Renombrado completo a «Inercia»:** textos de la UI, metadatos, PWA (nombre del manifest; el glifo y los iconos nuevos pasan a T33 por arbitraje de T32-r1 F-1, porque el glifo es parte de la identidad), mensajes del bot, E2E (Testing), README, SPEC, guías de los agentes y todos los documentos de tasks/ y docs/revisiones/. Credenciales de la demo y de la cuenta de evaluación sin el nombre viejo.
 - [ ] **T33: La app con la identidad nueva (la aceptación va primero):** Incluye el **glifo nuevo de Inercia** (heredado de T32-r1 F-1): el mismo dibujo en `BrandGlyph`, `icon.svg` y `app-icon.tsx`, que no sea un eslabón, `aria-hidden`, y `pwa.spec.ts` en verde (tamaños, maskable y área segura). tarjeta, calendario, estadísticas, auth y estados vacíos con la paleta, la tipografía y el movimiento de DESIGN.md; transiciones entre vistas y microinteracciones (*emil-design-eng*), siempre con `prefers-reduced-motion`.
+  - **Especificación del Orquestador** (mundo Velódromo elegido por el humano; superficie Operate: el mundo solo aporta tipografía, paleta, densidad y un gesto propio; la navegación y los controles siguen siendo los estándar de la web):
+    - **Tipografía** (con `next/font/google`, autoalojada): títulos, marca y cifras en **Big Shoulders Display** (condensada de rotulación, la de los marcadores de vueltas), con cifras tabulares; lectura y controles en **Archivo** (grotesco de ancho variable). Sustituyen a Bricolage Grotesque e Instrument Sans.
+    - **Paleta cerrada, sin degradados** (tokens en `@theme` de `globals.css`):
+      - `--color-tiza #F7F3EA`: el fondo de la app.
+      - `--color-lama #E6CFA4`, con la veta en `#D9BC8A`: las lamas sin marcar y las superficies de madera.
+      - `--color-pista-azul #1D4ED8`: la banda côte d'azur.
+      - `--color-tinta #111111`: la línea negra de medida, el texto y las placas del marcador.
+      - `--color-esprinter #D62828`: la línea roja de esprínter, reservada **solo para hoy**.
+      - Los 6 colores de hábito no cambian (son datos del producto); el `theme_color` de la PWA pasa a `#111111`.
+    - **Carcasa:** la cabecera de /app es una placa de marcador en tinta, con la marca en blanco y el email y «Cerrar sesión» legibles. Debajo, como firma, una franja de líneas de pista: azul, negra, azul de stayers y roja, de 2 a 4 px cada una. La selección de texto, el caret, el anillo de foco y la barra de desplazamiento se tiñen con la paleta.
+    - **Gesto propio, el «tramo de impulso»:**
+      - Los botones de día son lamas rectangulares de esquinas cortas.
+      - Un día marcado se rellena con el color del hábito y los días seguidos se funden en un único tramo (la banda continua que ya existe).
+      - «Hoy» lleva siempre la línea roja de esprínter debajo, marcado o no.
+      - En el historial, los días son lamas y hoy lleva la misma línea.
+    - **Cifras:** la racha actual en numerales condensados grandes dentro de la tarjeta, con «Mejor racha» y «Últimos 30 días» como pizarras pequeñas. No es la plantilla de «métrica gigante con etiqueta pequeña»: las tres forman una fila de marcador, alineada y con la misma línea base.
+    - **Textos con la voz de impulso** (los E2E de Testing los fijan antes): «Empieza tu cadena» → «Dale el primer empujón»; «Marca hoy para empezar tu cadena» → «Marca hoy y coge impulso». «Marca hoy para llegar a N días» se queda.
+    - **Glifo nuevo de Inercia** (de T32-r1 F-1): una esfera sobre tres líneas de pista peraltadas (azul, negra y roja), dibujada en SVG propio. Es el mismo dibujo en `BrandGlyph`, `icon.svg` y `app-icon.tsx` (iconos 192/512/maskable y apple con el fondo en tinta). No puede ser un eslabón ni una cadena.
+    - **Movimiento (*emil-design-eng*):**
+      - Pulsar: `scale(0.97)` con 160 ms de ease-out en todo lo pulsable.
+      - Marcar un día: el relleno entra de izquierda a derecha con `clip-path: inset()` en 200 ms de ease-out. Si une dos tramos, el conector crece desde el lado del día ya marcado con `transform: scaleX` en 180 ms.
+      - Marcar hoy: la línea de esprínter se recorre de una vez (`scaleX` de 0 a 1) en 240 ms. Es el golpe de impulso, el único momento con firma.
+      - Cambio de racha: la cifra sube con `translateY` y opacidad en 220 ms, con cifras tabulares para que no salte.
+      - Borrar un hábito: opacidad y `scale(0.98)` en 160 ms antes de quitarlo; nunca se anima la altura.
+      - Sin animación de entrada al cargar /app (se abre muchas veces al día). Solo los datos de ejemplo recién cargados entran con un escalonado de 40 ms (opacidad y `translateY` de 6 px).
+      - Todo con transiciones CSS interrumpibles. Los hovers, solo con `(hover: hover)`. Con `prefers-reduced-motion`, nada se desplaza ni escala: como mucho, opacidad.
+    - **Sin cambiar comportamiento:** los nombres accesibles, los textos exactos de los E2E vigentes (salvo los dos de la voz) y los criterios D-10, D-11 y D-12 se mantienen. Auth y los dos 404 adoptan la misma tipografía, paleta y carcasa.
 - [ ] **T34: Portada con scrollytelling y 3D (la aceptación va primero):** three.js + React Three Fiber cargados de forma diferida solo en `/`; imagen estática de respaldo sin WebGL o con movimiento reducido; el contenido y el CTA de la demo accesibles sin JavaScript del 3D; Lighthouse de rendimiento y accesibilidad sin regresiones graves.
 - [ ] **T35: Infraestructura con el nombre nuevo:** repo `19Jvb/inercia` (GitHub redirige el viejo), dominio de Vercel con el nombre nuevo, `site_url` y URLs de Supabase, bot nuevo de Telegram (el humano lo crea con @BotFather), despliegue, E2E contra producción, capturas nuevas y limpieza de la demo (T15a otra vez).
