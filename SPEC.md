@@ -51,6 +51,7 @@
 - **Vitest** para los tests unitarios. **Playwright** + **@axe-core/playwright** para E2E y accesibilidad.
 - **Vercel** (plan Hobby) y **GitHub Actions** (CI y keep-alive).
 - **API de bots de Telegram** (webhook con `secret_token`), llamada con `fetch` y sin SDK.
+- **three** y **@react-three/fiber** (y `@types/three` en desarrollo): el velódromo 3D de la portada, cargado de forma diferida solo en `/`. Aprobadas por el humano el 2026-11-29 (T34).
 - Ninguna dependencia más sin aprobación (ver Límites).
 
 ## 5. Comandos
