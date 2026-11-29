@@ -331,4 +331,32 @@
       - Todo con transiciones CSS interrumpibles. Los hovers, solo con `(hover: hover)`. Con `prefers-reduced-motion`, nada se desplaza ni escala: como mucho, opacidad.
     - **Sin cambiar comportamiento:** los nombres accesibles, los textos exactos de los E2E vigentes (salvo los dos de la voz) y los criterios D-10, D-11 y D-12 se mantienen. Auth y los dos 404 adoptan la misma tipografía, paleta y carcasa.
 - [ ] **T34: Portada con scrollytelling y 3D (la aceptación va primero):** three.js + React Three Fiber cargados de forma diferida solo en `/`; imagen estática de respaldo sin WebGL o con movimiento reducido; el contenido y el CTA de la demo accesibles sin JavaScript del 3D; Lighthouse de rendimiento y accesibilidad sin regresiones graves.
+  - **Especificación del Orquestador** (superficie Persuade; contrato de dirección en `.impeccable/surfaces/src-app-page-tsx.md`):
+    - **Dependencias aprobadas por el humano:** `three` y `@react-three/fiber` (y `@types/three` en desarrollo). Ninguna más: nada de drei ni de librerías de scroll. El scroll se lee con el scroll nativo, IntersectionObserver y, donde baste, CSS scroll-driven animations.
+    - **Recorrido de 7 escenas**, cada una una `<section>` con su `h2`, legible y completa sin JavaScript ni 3D:
+      1. **Salida:** h1 «Inercia», el lema, «Probar con la cuenta demo» (la placa de salida, el botón principal), «Entrar» y «Crear cuenta».
+      2. **Cada día es una lama.**
+      3. **La racha es velocidad:** aquí vive la vista previa de la tarjeta (`ProductPreview`, con sus datos de ejemplo rotulados como tales).
+      4. **Fallar frena, no borra.**
+      5. **También desde Telegram:** un chat del bot en HTML con el calendario de botones, rotulado como ejemplo («Así se ve en Telegram»).
+      6. **Hecha por un relevo de agentes:** tres calles, Orquestador, Develop y Testing, con un enlace al repo de GitHub.
+      7. **Meta:** «Probar con la cuenta demo» otra vez.
+
+      Textos con la voz de PRODUCT.md, breves; no se inventa ninguna cifra (las de la vista previa son de ejemplo y lo dicen).
+    - **3D (la firma):**
+      - Una pista de velódromo peraltada, ovalada, hecha de lamas de madera (instancias, una malla por material), con las líneas pintadas: banda azul, negra de medida, roja de esprínter y azul de stayers.
+      - Una esfera que rueda por la pista. El scroll de las escenas 1 a 4 la empuja: velocidad y posición dependen del progreso.
+      - En la escena 2, las lamas se encienden una a una.
+      - En la escena 4, un hueco de lamas apagadas hace que la esfera frene sin pararse.
+      - Un marcador en el DOM (no en el canvas), con numerales Big Shoulders, cuenta las vueltas o los días a medida que avanza.
+      - Cámara sobre el peralte. Paleta cerrada de T33, sin degradados ni neón.
+    - **Carga y respaldo:**
+      - El canvas se carga con `next/dynamic` y `ssr: false`, solo en `/`, después del primer pintado. El h1 y el CTA son HTML y son el LCP.
+      - Mientras carga, o sin WebGL, o con `prefers-reduced-motion: reduce`, se ve una ilustración estática SVG de la pista (autoría propia, `aria-hidden`), y con movimiento reducido no hay canvas.
+      - El canvas es `aria-hidden`.
+      - `dpr` limitado a 1,5. El render se pausa cuando el canvas sale de la pantalla (`frameloop` bajo demanda o con un IntersectionObserver).
+      - Ni three ni R3F en el JS de `/app`, `/login` ni `/registro`.
+    - **Movimiento del DOM:** las escenas no repiten la misma entrada. Hay un único momento con firma, el empuje de la esfera; el resto entra con la curva `--ease-out` y sin desplazamientos grandes. Con movimiento reducido, nada se mueve.
+    - **Calidad:** axe sin serious ni critical; teclado completo; 375 px sin scroll horizontal y objetivos de 44×44; sin errores en la consola; la portada sigue siendo útil con el 3D desactivado.
+    - **Al terminar (contrato FINISH de *impeccable*):** revisión del *impeccable-finish-reviewer* con capturas de escritorio y de móvil, y después DESIGN.md con el *impeccable-documenter*.
 - [ ] **T35: Infraestructura con el nombre nuevo:** repo `19Jvb/inercia` (GitHub redirige el viejo), dominio de Vercel con el nombre nuevo, `site_url` y URLs de Supabase, bot nuevo de Telegram (el humano lo crea con @BotFather), despliegue, E2E contra producción, capturas nuevas y limpieza de la demo (T15a otra vez).
