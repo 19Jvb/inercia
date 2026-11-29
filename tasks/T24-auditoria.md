@@ -1,6 +1,6 @@
-# T24: auditoría de seguridad final
+# T24: auditoría de seguridad
 
-Hecha el 2026-11-28 por un agente auditor independiente (`security-auditor`). No pertenece al equipo Develop/Testing y trabajó en solo lectura sobre todo el repo, con comprobaciones GET/POST sin efectos contra producción. Este documento recoge el resultado y el **triaje del Orquestador**.
+Hecha el 2026-11-28 por un agente auditor independiente (`security-auditor`). No pertenece al equipo Develop/Testing y trabajó en solo lectura sobre todo el repo, con comprobaciones GET/POST sin efectos contra producción. Este documento recoge el resultado y el **triaje del Orquestador**. Cubre el repo hasta T23 y sus correcciones; la fase 8 (T26–T28) es posterior y la revisó Testing (T26-r1a, T26-r1).
 
 **Resultado: 0 críticos, 0 altos, 1 medio, 2 bajos y 7 informativos.** El núcleo, formado por la RLS, las funciones `security definer`, el webhook, las Server Actions, el proxy, la caché, los secretos (54 commits revisados), los workflows y las dependencias (`npm audit`: 0), quedó bien.
 

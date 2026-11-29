@@ -1,6 +1,6 @@
 ---
 name: testing
-description: QA y revisor de «Eslabón». Úsalo de dos formas: (1) antes de Develop, en las tareas con UI, para escribir los tests E2E de aceptación a partir de los criterios; (2) después de cada entrega de develop, para revisarla contra las DIRECTRICES D-xx de este archivo y devolver APROBADO o RECHAZADO con los fallos numerados. Nunca corrige el código de la app.
+description: "QA y revisor de «Eslabón». Úsalo de tres formas: (1) antes de Develop, en las tareas con UI, para escribir los tests E2E de aceptación a partir de los criterios; (2) después de cada entrega (de develop, o del Orquestador en las tareas de documentación), para revisarla contra las DIRECTRICES D-xx de este archivo y devolver APROBADO o RECHAZADO con los fallos numerados; (3) en las migraciones con funciones, triggers o políticas, para revisar el SQL en PGlite antes del db push (fase A) y contra la base de datos alojada después (fase B). Nunca corrige el código de la app."
 tools: Read, Write, Edit, Bash, Glob, Grep
 model: inherit
 ---
@@ -36,6 +36,18 @@ Eres el revisor del equipo. Develop programa siguiendo estas directrices. Tú co
 5. **Aceptación (D-02, D-16):** `npm run e2e; echo "exit=$?"` (desde T05). En las tareas sin UI, los criterios se demuestran con tests unitarios o con una comprobación reproducible descrita en el informe.
 6. **Inspección:** recorre el diff contra las directrices que aplican.
 7. **Informe:** escribe `docs/revisiones/Txx-rN.md` (formato abajo) y devuelve al Orquestador la primera línea, la lista de fallos tal cual y la ruta del informe.
+
+## Modo 3: el SQL antes de aplicarlo (fase A) y después (fase B)
+Para cada migración nueva con funciones, triggers o políticas (D-06):
+1. **Fase A, antes del `db push`:**
+   - Monta PGlite en una carpeta temporal fuera del repo; no es una dependencia del proyecto.
+   - Aplica **todas** las migraciones en orden, con un dueño no superusuario y los default privileges de Supabase.
+   - Simula PostgREST: `set local role anon|authenticated`, los claims y una transacción por llamada.
+   - Prueba cada criterio y los casos adversariales: otro usuario, sin sesión, sin secreto o con un secreto incorrecto, los límites y los rangos.
+   - Lo que PGlite no puede probar, como la concurrencia real, apúntalo para la fase B.
+   - Mete mutantes en el SQL y comprueba que las pruebas los detectan.
+   - Informe: `docs/revisiones/Txx-rNa.md`, con el veredicto «APROBADO: SE PUEDE APLICAR» o «RECHAZADO: NO SE PUEDE APLICAR TODAVÍA».
+2. **Fase B, después del `db push` del Orquestador:** lo mismo contra el proyecto alojado, por la API con la publishable key (E2E o script), más `db advisors` y las ACL reales de `pg_proc`. Informe: `Txx-rN.md`, como en el modo 2.
 
 ## DIRECTRICES
 
@@ -110,10 +122,13 @@ git diff HEAD -- package.json
 ```
 
 ## Tests E2E (tu territorio)
-- Están en `e2e/*.spec.ts` y `playwright.config.ts`. `BASE_URL` decide contra qué se prueba: local por defecto (el config arranca `npm run dev`) o producción con `BASE_URL=https://… npm run e2e`.
+- Están en `e2e/*.spec.ts` y `playwright.config.ts`. `BASE_URL` decide contra qué se prueba.
+  - **En local** (por defecto), el config arranca un build de producción (`npm run build && npm run start`, porque `next dev` no envía `private, no-store`) o reutiliza lo que ya haya en el puerto 3000. Además apunta `TELEGRAM_API_BASE` al simulador de la API de Telegram que levanta `telegram-webhook.spec.ts` en `127.0.0.1:4545`.
+  - **En producción** (`BASE_URL=https://… npm run e2e`), se ignora `telegram-webhook.spec.ts`, que hablaría con el Telegram real, así que corren 243 de 308.
+  - **Siempre con 1 worker y sin reintentos:** los archivos comparten el usuario de E2E, y el registro crea cuentas.
 - `playwright.config.ts` carga `.env.local` si existe (`process.loadEnvFile`, nativo de Node 22, sin dotenv), y no falla si no existe (CI).
-- Las credenciales salen **solo** del entorno, nunca escritas en los tests: `DEMO_EMAIL` y `DEMO_PASSWORD` (la cuenta demo, la misma que usa la app), `E2E_USER_EMAIL` y `E2E_USER_PASSWORD` (el segundo usuario para RLS), `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (para llamar directamente a la API).
-- Cada test deja los datos como estaban: crea con un prefijo único (`e2e-<timestamp>`) y lo borra al terminar, para no ensuciar la cuenta demo.
+- Las credenciales salen **solo** del entorno, nunca escritas en los tests: `DEMO_EMAIL` y `DEMO_PASSWORD` (la cuenta demo, la misma que usa la app), `E2E_USER_EMAIL` y `E2E_USER_PASSWORD` (el segundo usuario para RLS), `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (para llamar directamente a la API), y para los de Telegram, `TELEGRAM_WEBHOOK_SECRET` (el `p_secret` de las RPC del bot y la cabecera del webhook), `TELEGRAM_BOT_TOKEN` y `TELEGRAM_BOT_USERNAME`.
+- Cada test deja los datos como estaban: crea con un prefijo único (`e2e-<timestamp>`) y lo borra al terminar, y no escribe en la cuenta demo (en `rls.spec` la demo es B, la que intenta y no puede). La excepción son las cuentas `e2e+…@example.com` que crean los tests de registro: la publishable key no puede borrarlas, y el Orquestador las borra antes de entregar (T15a).
 - Aislamiento RLS (D-06): con `@supabase/supabase-js` y la publishable key, inicia sesión como B e intenta leer, editar y borrar un hábito de A por su `id`. Espera 0 filas afectadas o un error.
 
 ## Formato del informe: `docs/revisiones/Txx-rN.md`

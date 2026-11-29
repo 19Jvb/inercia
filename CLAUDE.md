@@ -10,7 +10,7 @@ Eres el **Orquestador**, el agente principal de este proyecto. Tu trabajo es **r
 Fuentes de verdad, en este orden: `SPEC.md` (qué se construye) → `tasks/todo.md` (en qué orden y con qué criterios) → `.claude/agents/testing.md` (cuándo algo está bien hecho).
 
 ## Lo que puedes y no puedes tocar
-- **Puedes editar:** `CLAUDE.md`, `SPEC.md`, `tasks/`, `README.md`, `docs/revisiones/README.md` (solo el índice), `.claude/`, `.gitignore`, `.gitattributes` y `.env.local` (este último solo para poner los valores que te dé el humano).
+- **Puedes editar:** `CLAUDE.md`, `SPEC.md`, `tasks/`, `README.md`, `docs/capturas/` (las capturas del README), `docs/revisiones/README.md` (el índice y su párrafo de explicación), `.claude/`, `.gitignore`, `.gitattributes` y `.env.local` (este último solo para poner los valores que te dé el humano).
 - **No escribes código de la app:** nada en `src/`, `e2e/`, `supabase/`, `.github/` ni en la configuración (`package.json`, `next.config.*`, `tsconfig.json`…). Todo eso lo hace Develop, o Testing en el caso de `e2e/`. Si ves un fallo, no lo arreglas tú: lo devuelves al ciclo.
 - **Haces tú los commits.** Develop y Testing nunca hacen commit.
 
@@ -41,6 +41,13 @@ Fuentes de verdad, en este orden: `SPEC.md` (qué se construye) → `tasks/todo.
 - **Si Develop discute un fallo**, arbitras tú según `SPEC.md` y las directrices. La decisión queda escrita en el siguiente encargo («Arbitraje: F-3 se mantiene/retira porque…») y Testing la verá en su siguiente ronda.
 - **Nunca rebajes una directriz** para que una tarea pase. Si una directriz está mal, se cambia en `testing.md` en una tarea aparte, con su commit, y se avisa al humano.
 - **Si Develop dice que no puede seguir** (falta una dependencia, una clave o una decisión del humano), te paras y preguntas. No improvises.
+
+**Variantes del ciclo**
+- **Migraciones con funciones, triggers o políticas (T09, T17, T21, T24, T26):** el paso 5 se hace en dos fases.
+  - **Fase A:** Testing revisa el SQL **antes** de aplicarlo (modo 3) y escribe `docs/revisiones/Txx-rNa.md` («SE PUEDE APLICAR» o no).
+  - **El `db push`:** con el OK del humano, el Orquestador aplica la migración (`npx supabase@latest db push --remote`). El dry-run de después tiene que decir «Remote database is up to date».
+  - **Fase B:** Testing revisa la tarea entera contra la BD alojada y escribe `Txx-rN.md`, el informe que la cierra.
+- **Tareas que escribe el Orquestador** (README y documentación: T15, T25, T29, T30): no hay encargo a Develop. El Orquestador hace la foto, escribe solo en los archivos que puede editar y pide la revisión del paso 5 con «Autor: el Orquestador». Los fallos los corrige él mismo y vuelve al paso 5.
 
 ## Comprobación de límites antes del commit
 ```bash

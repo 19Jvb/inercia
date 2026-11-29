@@ -13,7 +13,7 @@
 | **Agentes** | [`CLAUDE.md`](CLAUDE.md) (Orquestador) · [`.claude/agents/develop.md`](.claude/agents/develop.md) · [`.claude/agents/testing.md`](.claude/agents/testing.md) |
 | **Rastro de revisiones** | [`docs/revisiones/`](docs/revisiones/README.md): un informe por tarea y por ronda |
 
-La cuenta demo es compartida y lleva datos de ejemplo. Su email y su contraseña no se pueden cambiar porque lo impide un trigger de la base de datos.
+La cuenta demo es compartida y lleva datos de ejemplo. Su email y su contraseña no se pueden cambiar porque lo impide un trigger de la base de datos. Hay además una cuenta privada para la evaluación, también con datos de ejemplo; sus credenciales se entregan aparte.
 
 <p>
   <img src="docs/capturas/app.png" alt="Lista de hábitos con la cadena de los últimos 7 días, la racha y el mapa de 12 semanas" width="62%">
@@ -100,7 +100,7 @@ flowchart LR
 
 ### Lo que encontró el ciclo (de [`docs/revisiones/`](docs/revisiones/README.md))
 
-Las tareas de T00 a T28 dejaron 44 informes de revisión, con varias rondas de rechazo reales. Algunos ejemplos:
+Las tareas de T00 a T29 dejaron 46 informes de revisión (más los de esta revisión final, T30), con varias rondas de rechazo reales. Algunos ejemplos:
 
 - **T04:**
   - A la regex del matcher del proxy le faltaba un escape, y rutas como `/app/medico` no renovaban la sesión.
@@ -138,7 +138,7 @@ Next.js 16 (App Router, Server Components, Server Actions, `cacheComponents`) ·
   - un trigger `before update on auth.users` impide cambiar su email o su contraseña;
   - el cierre de sesión es `scope: "local"`, para no echar a los demás evaluadores.
 - **No hay ningún secreto en el repo.** Se ha comprobado en todo el historial. Las variables viven en Vercel y en los secrets de GitHub. `npm audit`: 0 vulnerabilidades.
-- **Auditoría final:** [tasks/T24-auditoria.md](tasks/T24-auditoria.md) recoge cada hallazgo y si se ha corregido o se acepta y por qué.
+- **Auditoría de seguridad (T24):** [tasks/T24-auditoria.md](tasks/T24-auditoria.md) recoge cada hallazgo y si se ha corregido o se acepta, y por qué. Es anterior a la fase 8: las 10 RPC del bot completo (T26) las revisó Testing en dos fases ([fase A](docs/revisiones/T26-r1a.md), 315 comprobaciones y 58 mutantes, y [fase B](docs/revisiones/T26-r1.md) contra la base de datos alojada).
 
 ## Calidad y verificación
 
@@ -172,6 +172,10 @@ npx supabase config push            # auth: sin confirmar email, contraseña de 
                                     # (ajusta site_url de supabase/config.jsonc a tu dominio antes del push)
 npm run dev                         # http://localhost:3000
 ```
+
+**Contraseña de la base de datos:** `supabase link` y `db push` piden la contraseña de la base de datos del proyecto. Puedes exportarla como `SUPABASE_DB_PASSWORD`: solo la usa la CLI y no va en `.env.example`.
+
+**Keep-alive:** el workflow necesita 4 secrets de GitHub, con nombres distintos de las variables de la app: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `E2E_USER_EMAIL` y `E2E_USER_PASSWORD`.
 
 **Usuarios:** antes de usar el botón demo o de pasar los E2E, crea en tu proyecto los dos usuarios de `.env.local` (`DEMO_*` y `E2E_USER_*`), por ejemplo registrándote en `/registro`. Después marca el demo como demo en el SQL Editor:
 

@@ -69,13 +69,21 @@ export async function renameHabit(input: unknown): Promise<ActionResult> {
 ```
 
 - **Fechas → cumple D-08 y D-09.** Un día es siempre un string `'YYYY-MM-DD'`. El «hoy» del usuario se obtiene **solo** con `todayIn(timeZone)` de `src/lib/dates.ts`: el servidor de Vercel funciona en UTC y el usuario no. La aritmética de días se hace en UTC puro (`Date.UTC`), así el cambio de horario no la afecta.
-- **Supabase → cumple D-05 y D-06.** Clientes en `src/lib/supabase/{server,client}.ts` con `@supabase/ssr`. Solo se usa la publishable key. La `service_role` no existe para ti. Los cambios de esquema van **siempre** en una migración nueva, creada con `npx supabase@latest migration new <nombre>` (`supabase/migrations/<timestamp>_<nombre>.sql`), con RLS y políticas por operación.
+- **Supabase → cumple D-05 y D-06.** Clientes con `@supabase/ssr`: el de servidor en `src/lib/supabase/server.ts` (Server Components y Server Actions) y el de `src/proxy.ts`, los dos con `cookieOptions` (`httpOnly`, `secure` en producción y `SameSite=Lax`). No hay cliente de navegador: `client.ts` se borró en T24 (SEC-6) porque nada lo usaba. La route del webhook usa `@supabase/supabase-js` sin sesión (`persistSession: false`) y pasa `p_secret` a cada RPC. Solo se usa la publishable key. La `service_role` no existe para ti. Los cambios de esquema van **siempre** en una migración nueva, creada con `npx supabase@latest migration new <nombre>` (`supabase/migrations/<timestamp>_<nombre>.sql`), con RLS y políticas por operación.
 - **Variables de entorno → cumple D-04.** Las únicas del proyecto (todas listadas sin valor en `.env.example`):
   | Variable | Dónde se usa |
   |---|---|
   | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | app (cliente y servidor) y E2E |
   | `DEMO_EMAIL`, `DEMO_PASSWORD` | solo en el servidor (botón «Probar con la cuenta demo») y E2E; **sin** `NEXT_PUBLIC_` |
   | `E2E_USER_EMAIL`, `E2E_USER_PASSWORD` | solo en los E2E (segundo usuario para la prueba de RLS) |
+  | `TELEGRAM_BOT_USERNAME` | servidor: el enlace `t.me/<bot>` de la sección Telegram (sin él, la sección dice que no está disponible) |
+  | `TELEGRAM_BOT_TOKEN` | solo en el servidor (la route del webhook llama a la API de Telegram); nunca en un log ni en una respuesta |
+  | `TELEGRAM_WEBHOOK_SECRET` | solo en el servidor: verifica la cabecera del webhook y es el `p_secret` de las RPC del bot |
+  | `TELEGRAM_API_BASE` | solo fuera de producción (los E2E apuntan a un simulador); en producción se ignora (T24, SEC-4) |
+- **Variables de plataforma** (nadie las define en `.env`): `NODE_ENV` decide el `secure` de las cookies (`server.ts`) y `VERCEL_ENV` decide que `TELEGRAM_API_BASE` se ignore en producción (`src/lib/telegram.ts`).
+- **Webhook y RPC del bot → cumple D-05 y D-06** (T19 y T26):
+  - **La route** verifica el secreto antes de nada, responde siempre 200 una vez autenticada y deja la lógica en una función pura con las dependencias inyectadas (`handleUpdate` en `src/lib/telegram-bot.ts`), que se prueba con TDD.
+  - **Las funciones SQL** son `security definer` con `search_path = ''`, `revoke` y `grant` explícitos y `perform private.telegram_check_secret(p_secret)` como primera instrucción. El usuario sale siempre del vínculo (`chat_id`) o, al vincular, del código de un solo uso; nunca de un argumento.
 - **UI y accesibilidad → cumple D-10, D-11 y D-12.** HTML semántico (`<main>`, `<nav>`, `<button>` para acciones y `<a>` para navegar). Usa los **nombres visibles exactos** que fijan los criterios: los E2E los buscan por su rol y su nombre. Los errores, junto al campo y con `role="alert"`. Mientras se envía, el botón queda deshabilitado.
 - **Estados → cumple D-10 y D-13.** Toda vista con datos tiene su estado vacío (con una llamada a la acción) y su estado de error. La UI optimista (`useOptimistic`) vuelve atrás si la acción falla.
 - **Nombres → cumple D-15.** Componentes en `PascalCase`; funciones y variables en `camelCase`; archivos en `kebab-case`; alias `@/` = `src/`.

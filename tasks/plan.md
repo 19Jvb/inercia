@@ -4,7 +4,7 @@
 Construimos «Eslabón» (SPEC.md) con un equipo de tres agentes. El **Orquestador** (la sesión principal, regida por `CLAUDE.md`) no escribe código de la app: reparte cada tarea a **Develop**, pasa el resultado a **Testing** y repite el ciclo hasta que Testing aprueba. Cada tarea aprobada es un commit que enlaza su informe en `docs/revisiones/`.
 
 ## Decisiones de arquitectura
-- **Next.js 16 App Router + Server Actions.** No hay API REST propia: las mutaciones son acciones de servidor que validan con zod. Menos código y menos superficie de ataque.
+- **Next.js 16 App Router + Server Actions.** No hay API REST propia: las mutaciones de la web son Server Actions que validan con zod. La única route es `POST /api/telegram/webhook` (fase 6), que verifica el secreto de Telegram antes de procesar nada. Menos código y menos superficie de ataque.
 - **La seguridad la impone la BD (RLS), no la app.** Aunque alguien se salte la UI y llame a Supabase con la anon key, no puede ver datos ajenos. Lo comprueba un test E2E.
 - **La lógica de fechas y rachas va en funciones puras** (`src/lib/`) y se desarrolla con TDD. Ahí está el riesgo real: la zona horaria y los cambios de mes, de año y de horario.
 - **El «hoy» del usuario** se calcula con `Intl` y su zona horaria, que se guarda en una cookie. Nunca con la hora del servidor (Vercel funciona en UTC).
@@ -32,7 +32,11 @@ Orquestador ──tarea + criterios──▶ Develop ──código + npm run che
 | 3. Funcionalidades | T06 hábitos · T07 marcar días · T08 estadísticas y mapa · T09 datos de ejemplo · T10 landing · T11 pulido visual y a11y | Develop ⇄ Testing |
 | Checkpoint C | flujo completo en local, axe sin violaciones graves | revisa el humano |
 | 4. Publicación | T12 GitHub + Vercel · T13 keep-alive · T14 E2E contra producción | **manual guiado** + Testing |
-| 5. Entrega | T15 README y comprobación de secretos en el historial · T16 las 4 preguntas | Orquestador + humano |
+| 5. Entrega | T15 README y comprobación de secretos en el historial · T15a recargar la demo · T16 las 4 preguntas | Orquestador + humano |
+| 6. Bot de Telegram | T17 migración del bot · T18 vincular desde /app · T19 webhook y /hoy · T20 puesta en marcha | Develop ⇄ Testing + Orquestador + **pasos manuales** |
+| 7. Broche final | T21 historial completo en la BD · T22 página de historial · T23 PWA · T24 auditoría de seguridad · T25 README con capturas | Develop ⇄ Testing + auditor independiente + Orquestador |
+| 8. El bot hace todo | T26 migración del bot completo · T27 ver y marcar · T28 crear y renombrar · T29 producción | Develop ⇄ Testing + Orquestador |
+| 9. Revisión final | T30 documentación | Orquestador ⇄ Testing |
 
 ## Riesgos y mitigaciones
 | Riesgo | Impacto | Mitigación |
@@ -51,6 +55,9 @@ Orquestador ──tarea + criterios──▶ Develop ──código + npm run che
 3. T12: crear el repo `19Jvb/eslabon` e importarlo en Vercel. Poner las variables de entorno y quitar Deployment Protection.
 4. T13: añadir los secrets en GitHub.
 5. T16: pegar las 4 preguntas.
+6. T20: crear el bot con @BotFather y escribir su token en `.env.local` (el Orquestador lo sube a Vercel sin imprimirlo).
+7. T20 y T29: la prueba real en su propio Telegram.
+8. Dar el OK a cada `db push` (T09, T17, T21, T24, T26) y a `setMyCommands`.
 
 ## Preguntas abiertas
-- Las 4 preguntas de la entrega, para T16.
+- Ninguna: las 4 preguntas se respondieron en T16 (SPEC §12).
