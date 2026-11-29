@@ -46,3 +46,133 @@
     caret-color: var(--color-pista-azul);
   }
 }
+
+/*
+ * The text of the first four scenes scrolls over the track: a thin rim of tiza round each letter, like a label on a
+ * map, keeps it legible over the blue band, the lines and the lit slats. On the tiza ground it does not show.
+ */
+@utility text-halo {
+  --halo: var(--color-tiza);
+  text-shadow:
+    2px 0 var(--halo),
+    -2px 0 var(--halo),
+    0 2px var(--halo),
+    0 -2px var(--halo),
+    1.5px 1.5px var(--halo),
+    -1.5px -1.5px var(--halo),
+    1.5px -1.5px var(--halo),
+    -1.5px 1.5px var(--halo);
+}
+
+/*
+ * The landing's scenes come in with the scroll (scroll-driven animations), each its own way, all small and all on the
+ * same ease-out: the slat of scene 2 is painted in, the text of scene 3 rises, the title of scene 4 comes in leaning
+ * forward and straightens up, as a rider braking, the bot's message pops up from its corner, the relay lanes are run one after the other and the ball rolls
+ * over the finish line. Only where the browser drives them from the scroll and nothing with reduced motion. No
+ * opacity: the text is always at full contrast.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal-wipe,
+    .reveal-rise,
+    .reveal-brake,
+    .reveal-chat,
+    .reveal-lane,
+    .reveal-roll {
+      animation-timing-function: var(--ease-out);
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+
+    .reveal-wipe {
+      animation-name: reveal-wipe;
+    }
+
+    .reveal-rise {
+      animation-name: reveal-rise;
+    }
+
+    .reveal-brake {
+      transform-origin: left bottom;
+      animation-name: reveal-brake;
+    }
+
+    .reveal-chat {
+      transform-origin: left bottom;
+      animation-name: reveal-pop;
+      animation-range: entry 10% cover 40%;
+    }
+
+    .reveal-lane {
+      animation-name: reveal-lane;
+    }
+
+    .reveal-roll {
+      animation-name: reveal-roll;
+      animation-range: entry 20% cover 45%;
+    }
+
+    li:nth-child(2) > .reveal-lane {
+      animation-range: entry 30% cover 45%;
+    }
+
+    li:nth-child(3) > .reveal-lane {
+      animation-range: entry 60% cover 55%;
+    }
+  }
+}
+
+@keyframes reveal-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes reveal-rise {
+  from {
+    translate: 0 16px;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes reveal-brake {
+  from {
+    transform: skewX(-12deg);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes reveal-pop {
+  from {
+    scale: 0.94;
+  }
+  to {
+    scale: 1;
+  }
+}
+
+@keyframes reveal-roll {
+  from {
+    translate: -48px 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes reveal-lane {
+  from {
+    scale: 0 1;
+  }
+  to {
+    scale: 1 1;
+  }
+}

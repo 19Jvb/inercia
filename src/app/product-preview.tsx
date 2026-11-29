@@ -28,16 +28,20 @@ const MARKED = WEEKS.flatMap((week, w) =>
 );
 const COLOR = "blue";
 const { swatch } = habitColor(COLOR);
+const NAME = "Leer 20 minutos";
+
+// The same sample habit for the Telegram chat of the landing.
+export const SAMPLE = { name: NAME, color: COLOR, marked: MARKED, today: TODAY };
 
 // A picture of a habit card as /app draws it, hidden from assistive tech: the text around it already says
 // what the app does.
-export function ProductPreview() {
+export function ProductPreview({ className = "" }: { className?: string }) {
   return (
-    <div aria-hidden="true" className="mx-auto w-full max-w-xl px-4 pb-14">
+    <div aria-hidden="true" className={className}>
       <div className="flex flex-col gap-4 rounded-sm border border-tinta/15 bg-white p-3 sm:mx-auto sm:w-fit sm:p-5">
         <p className="flex items-center gap-3 font-medium text-tinta">
           <span className={`size-4 rounded-full ${swatch}`} />
-          Leer 20 minutos
+          {NAME}
         </p>
         <div className="flex flex-col gap-3">
           <div className="flex items-center">

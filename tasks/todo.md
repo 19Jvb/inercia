@@ -330,7 +330,7 @@
       - Sin animación de entrada al cargar /app (se abre muchas veces al día). Solo los datos de ejemplo recién cargados entran con un escalonado de 40 ms (opacidad y `translateY` de 6 px).
       - Todo con transiciones CSS interrumpibles. Los hovers, solo con `(hover: hover)`. Con `prefers-reduced-motion`, nada se desplaza ni escala: como mucho, opacidad.
     - **Sin cambiar comportamiento:** los nombres accesibles, los textos exactos de los E2E vigentes (salvo los dos de la voz) y los criterios D-10, D-11 y D-12 se mantienen. Auth y los dos 404 adoptan la misma tipografía, paleta y carcasa.
-- [ ] **T34: Portada con scrollytelling y 3D (la aceptación va primero):** three.js + React Three Fiber cargados de forma diferida solo en `/`; imagen estática de respaldo sin WebGL o con movimiento reducido; el contenido y el CTA de la demo accesibles sin JavaScript del 3D; Lighthouse de rendimiento y accesibilidad sin regresiones graves.
+- [x] **T34: Portada con scrollytelling y 3D (la aceptación va primero):** three.js + React Three Fiber cargados de forma diferida solo en `/`; imagen estática de respaldo sin WebGL o con movimiento reducido; el contenido y el CTA de la demo accesibles sin JavaScript del 3D; Lighthouse de rendimiento y accesibilidad sin regresiones graves.
   - **Especificación del Orquestador** (superficie Persuade; contrato de dirección en `.impeccable/surfaces/src-app-page-tsx.md`):
     - **Dependencias aprobadas por el humano:** `three` y `@react-three/fiber` (y `@types/three` en desarrollo). Ninguna más: nada de drei ni de librerías de scroll. El scroll se lee con el scroll nativo, IntersectionObserver y, donde baste, CSS scroll-driven animations.
     - **Recorrido de 7 escenas**, cada una una `<section>` con su `h2`, legible y completa sin JavaScript ni 3D:
@@ -358,7 +358,7 @@
       - Ni three ni R3F en el JS de `/app`, `/login` ni `/registro`.
     - **Movimiento del DOM:** las escenas no repiten la misma entrada. Hay un único momento con firma, el empuje de la esfera; el resto entra con la curva `--ease-out` y sin desplazamientos grandes. Con movimiento reducido, nada se mueve.
     - **Calidad:** axe sin serious ni critical; teclado completo; 375 px sin scroll horizontal y objetivos de 44×44; sin errores en la consola; la portada sigue siendo útil con el 3D desactivado.
-    - **Al terminar (contrato FINISH de *impeccable*):** revisión del *impeccable-finish-reviewer* con capturas de escritorio y de móvil, y después DESIGN.md con el *impeccable-documenter*.
+    - **Al terminar (contrato FINISH de *impeccable*), aplazado hasta después de T36 para que la revisión y DESIGN.md recojan la paleta definitiva:** revisión del *impeccable-finish-reviewer* con capturas de escritorio y de móvil, y después DESIGN.md con el *impeccable-documenter*.
 - [ ] **T36: Paleta armonizada «Azul noche» (pedido por el humano el 2026-11-29: «necesito armonía en los colores y buen contraste»).** El humano eligió la paleta B entre tres propuestas que se le enseñaron aplicadas a la interfaz (`.impeccable/paletas.html`, local). Sustituye los colores de T33 y T34 sin cambiar nada más:
   - **Base:**
     - `tiza #F7F4EE`;

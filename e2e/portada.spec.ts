@@ -1,0 +1,611 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test as anonymous, type Page } from "@playwright/test";
+import { GENERIC, LOGIN_URL, button, failServerActions, families, moving, openApp, tabTo, test as withSession } from "./helpers";
+
+// T34: la portada con scrollytelling y 3D (tasks/todo.md, «Especificación del Orquestador», y PRODUCT.md). Sin sesión y
+// sin logins: los envíos de la demo se interceptan (500) y no llegan al servidor. Lo visual (la pista, la esfera, las lamas
+// que se encienden, el frenazo de la escena 4, la cámara) se revisa con capturas en el modo 2; aquí, lo comprobable.
+//
+// Lo que fija Testing (además de la especificación):
+// - Las escenas son los <section> de primer nivel de <main> (los que no están dentro de otro <section>), 7 y en orden.
+//   La 1 (salida) lleva el h1 «Inercia», el lema, «Probar con la cuenta demo», «Entrar» y «Crear cuenta». Las 2 a 7
+//   llevan como primer h2: «Cada día es una lama», «La racha es velocidad», «Fallar frena, no borra», «También desde
+//   Telegram», «Hecha por un relevo de agentes» (con o sin punto final) y, la meta, un h2 con la palabra «meta». La meta
+//   lleva otra vez «Probar con la cuenta demo» y el CTA «Dale el primer empujón» → /registro (de T33).
+// - Escena 3: la vista previa (el aria-hidden con «Leer 20 minutos») y un texto legible (no aria-hidden) con «ejemplo».
+//   Escena 5: el texto «Así se ve en Telegram» (no aria-hidden) y ningún control (button, input, select, textarea ni
+//   tabindex): el chat es una ilustración. Escena 6: «Orquestador», «Develop» y «Testing», y un enlace (nombre con
+//   «GitHub» o «repo») a https://github.com/<dueño>/<repo>.
+// - La ilustración estática: un <svg> (o <img>) aria-hidden de 200×100 px o más en la primera pantalla, fuera del h1.
+// - El canvas: aria-hidden, dentro de <main> y en la primera pantalla. Con movimiento reducido o sin WebGL, ninguno.
+// - El marcador: el único elemento con el atributo `data-marcador`, cuyo texto son solo cifras, en Big Shoulders con
+//   tabular-nums y aria-hidden (es parte de la animación: un número que cambia con el scroll no es contenido).
+// - three/R3F se reconocen por contenido, no por nombre de chunk: el global «__THREE__» de three y los mensajes «R3F: …»
+//   de React Three Fiber son literales que sobreviven a la minificación (comprobado en three 0.187 y R3F 9.8).
+// - WebGL en headless: Chromium usa SwiftShader con --enable-unsafe-swiftshader (playwright.config.ts). Cada test de 3D
+//   comprueba primero que hay WebGL; si el entorno no lo tiene, falla con ese mensaje y no en falso.
+// - «Sin WebGL» se simula con un init script: getContext("webgl"/"webgl2"/"experimental-webgl") devuelve null.
+
+const DEMO = "Probar con la cuenta demo";
+const CTA = "Dale el primer empujón";
+const LEMA = "Lo difícil es empezar. Después, todo empuja.";
+const TELEGRAM = "Así se ve en Telegram";
+const AGENTS = ["Orquestador", "Develop", "Testing"];
+/** Los h2 de las escenas 2 a 7, en orden. */
+const SCENES = [/^Cada día es una lama\.?$/, /^La racha es velocidad\.?$/, /^Fallar frena, no borra\.?$/, /^También desde Telegram\.?$/, /^Hecha por un relevo de agentes\.?$/, /\bmeta\b/i];
+const REPO = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/;
+const REPO_NAME = /GitHub|\brepo/i;
+const THREE_JS = /__THREE__|R3F: /;
+
+const scenes = (page: Page) => page.locator("main section:not(section section)");
+const scene = (page: Page, n: number) => scenes(page).nth(n - 1);
+const marcador = (page: Page) => page.locator("[data-marcador]");
+const repoLink = (page: Page) => scene(page, 6).getByRole("link", { name: REPO_NAME });
+
+/** Errores de la consola y excepciones sin capturar. */
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(`consola: ${m.text()}`);
+  });
+  page.on("pageerror", (e) => errors.push(`excepción: ${e.message}`));
+  return errors;
+}
+
+/** El cuerpo de cada script que descarga la página y si lleva three/R3F. */
+function watchScripts(page: Page) {
+  const bodies: Promise<{ url: string; three: boolean }>[] = [];
+  page.on("response", (r) => {
+    if (r.request().resourceType() !== "script") return;
+    bodies.push(r.text().then((t) => ({ url: r.url(), three: THREE_JS.test(t) }), () => ({ url: r.url(), three: false })));
+  });
+  return () => Promise.all(bodies);
+}
+
+const hasWebGL = (page: Page) =>
+  page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") ?? c.getContext("webgl"));
+  });
+
+/** Los <canvas> del documento: dónde están, si son aria-hidden, su caja en la página y su resolución frente a su caja. */
+const canvases = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("canvas")].map((c) => {
+      const r = c.getBoundingClientRect();
+      let opacity = 1;
+      for (let n: Element | null = c; n; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity);
+      return {
+        inMain: c.closest("main") !== null,
+        hidden: c.closest('[aria-hidden="true"]') !== null,
+        w: r.width,
+        h: r.height,
+        top: r.top + window.scrollY,
+        bottom: r.bottom + window.scrollY,
+        opacity,
+        scaleX: c.width / Math.max(1, r.width),
+        scaleY: c.height / Math.max(1, r.height),
+      };
+    }),
+  );
+
+/** Cuántas ilustraciones estáticas se ven en la primera pantalla (svg o img aria-hidden, ≥ 200×100, fuera del h1). */
+const staticArt = (page: Page) =>
+  page.evaluate(() => {
+    const opacity = (el: Element) => {
+      let o = 1;
+      for (let n: Element | null = el; n; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity);
+      return o;
+    };
+    return [...document.querySelectorAll("main svg, main img")]
+      .filter((el) => !el.closest("h1") && !el.parentElement?.closest("svg") && el.closest('[aria-hidden="true"]') !== null)
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        const top = r.top + window.scrollY;
+        return r.width >= 200 && r.height >= 100 && top < window.innerHeight && getComputedStyle(el).visibility === "visible" && opacity(el) > 0.5;
+      }).length;
+  });
+
+/** Recorre la página de arriba abajo en pasos de media pantalla y vuelve arriba. */
+async function scrollThrough(page: Page, pause = 120) {
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  const step = await page.evaluate(() => window.innerHeight / 2);
+  for (let y = 0; y <= height; y += step) {
+    await page.evaluate((top) => window.scrollTo(0, top), y);
+    await page.waitForTimeout(pause);
+  }
+}
+
+/** Valores del marcador al bajar de la salida al centro de la escena 4, en 12 pasos (y uno más tras esperar 1 s). */
+async function marcadorAlongScenes(page: Page) {
+  await expect(marcador(page), "un solo marcador").toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  const target = await scene(page, 4).evaluate((s) => {
+    const r = s.getBoundingClientRect();
+    return r.top + window.scrollY + r.height / 2 - window.innerHeight / 2;
+  });
+  const read = async () => ((await marcador(page).textContent()) ?? "").trim();
+  const values = [await read()];
+  for (let k = 1; k <= 12; k++) {
+    await page.evaluate((top) => window.scrollTo(0, top), (target * k) / 12);
+    await page.waitForTimeout(200);
+    values.push(await read());
+  }
+  await page.waitForTimeout(1000);
+  values.push(await read());
+  return values;
+}
+
+/**
+ * Los textos (h1, h2 y p) de las escenas que no llegan a leerse: para cada uno, se lleva al centro de la pantalla y se
+ * sigue bajando de cuarto en cuarto de pantalla (8 intentos); se lee si en algún momento está entero en pantalla, visible
+ * y con opacidad efectiva ≥ 0,9. Sin bucles en la página: funciona también con JavaScript desactivado.
+ */
+async function unreadable(page: Page) {
+  const bad: string[] = [];
+  await expect(scenes(page), "7 escenas que leer").toHaveCount(7);
+  const texts = scenes(page).locator("h1, h2, p");
+  const count = await texts.count();
+  expect(count, "las escenas tienen texto (h1, h2 o p)").toBeGreaterThanOrEqual(8);
+  for (let i = 0; i < count; i++) {
+    const el = texts.nth(i);
+    const text = ((await el.textContent()) ?? "").replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    await el.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    let seen = { ok: false, opacity: 0 };
+    for (let step = 0; step < 8 && !seen.ok; step++) {
+      await page.waitForTimeout(150);
+      seen = await el.evaluate((e) => {
+        let opacity = 1;
+        for (let n: Element | null = e; n; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity);
+        const r = e.getBoundingClientRect();
+        const inView = r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight;
+        return { ok: inView && getComputedStyle(e).visibility === "visible" && opacity >= 0.9, opacity };
+      });
+      if (!seen.ok) await page.evaluate(() => window.scrollBy(0, window.innerHeight / 4));
+    }
+    if (!seen.ok) bad.push(`«${text.slice(0, 50)}» (opacidad ${seen.opacity.toFixed(2)})`);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  return bad;
+}
+
+/** La estructura de 7 escenas con lo que fija la cabecera de este archivo. */
+async function expectScenes(page: Page) {
+  await expect(scenes(page), "7 escenas (<section> de primer nivel en <main>)").toHaveCount(7);
+  const salida = scene(page, 1);
+  await expect(salida.getByRole("heading", { level: 1, name: "Inercia", exact: true }), "salida: el h1 «Inercia»").toHaveCount(1);
+  await expect(salida.getByText(LEMA, { exact: true }), "salida: el lema").toHaveCount(1);
+  await expect(salida.getByRole("button", { name: DEMO, exact: true }), "salida: el botón demo").toHaveCount(1);
+  for (const name of ["Entrar", "Crear cuenta"]) {
+    await expect(salida.getByRole("link", { name, exact: true }), `salida: «${name}»`).toHaveCount(1);
+  }
+  for (const [i, name] of SCENES.entries()) {
+    await expect(scene(page, i + 2).locator("h2").first(), `escena ${i + 2}: su h2`).toHaveText(name);
+    await expect(scene(page, i + 2).getByRole("heading", { level: 2, name }), `escena ${i + 2}: el h2 con nombre accesible`).toHaveCount(1);
+  }
+
+  const preview = await page.evaluate(() => {
+    const all = [...document.querySelectorAll("main section")].filter((s) => !s.parentElement?.closest("section"));
+    const root = [...document.querySelectorAll('[aria-hidden="true"], [role="img"]')].find((el) => (el.textContent ?? "").includes("Leer 20 minutos"));
+    const third = all[2];
+    const own = (el: Element) => [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join(" ");
+    const example = third ? [...third.querySelectorAll("*")].some((el) => /ejemplo/i.test(own(el)) && !el.closest('[aria-hidden="true"]')) : false;
+    return { inThird: !!root && !!third && third.contains(root), example };
+  });
+  expect(preview.inThird, "escena 3: la vista previa de la tarjeta («Leer 20 minutos», aria-hidden o role=img)").toBe(true);
+  expect(preview.example, "escena 3: un texto legible (no aria-hidden) que rotula los datos como «ejemplo»").toBe(true);
+
+  const telegram = scene(page, 5);
+  await expect(telegram.getByText(TELEGRAM, { exact: true }), `escena 5: «${TELEGRAM}»`).toHaveCount(1);
+  expect(
+    await telegram.getByText(TELEGRAM, { exact: true }).evaluate((el) => el.closest('[aria-hidden="true"]') === null),
+    `escena 5: «${TELEGRAM}» lo leen también los lectores de pantalla (no aria-hidden)`,
+  ).toBe(true);
+  await expect(telegram.locator('button, input, select, textarea, [tabindex]:not([tabindex="-1"])'), "escena 5: el chat de ejemplo no tiene controles").toHaveCount(0);
+
+  const relay = scene(page, 6);
+  for (const name of AGENTS) await expect(relay.getByText(new RegExp(`\\b${name}\\b`)).first(), `escena 6: «${name}»`).toBeVisible();
+  await expect(repoLink(page).first(), "escena 6: el enlace al repo").toBeVisible();
+  for (const href of await repoLink(page).evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""))) {
+    expect(href, "escena 6: el enlace va al repo de GitHub").toMatch(REPO);
+  }
+
+  const meta = scene(page, 7);
+  await expect(meta.getByRole("button", { name: DEMO, exact: true }), "meta: el botón demo otra vez").toHaveCount(1);
+  await expect(meta.getByRole("link", { name: CTA, exact: true }), `meta: «${CTA}»`).toHaveAttribute("href", "/registro");
+
+  await expect(button(page, DEMO), "dos botones demo en total (salida y meta)").toHaveCount(2);
+  for (const name of ["Entrar", "Crear cuenta", CTA]) {
+    await expect(page.getByRole("link", { name, exact: true }), `un solo «${name}»`).toHaveCount(1);
+  }
+}
+
+// ---------------------------------------------------------------- Estructura, con y sin JavaScript
+
+anonymous.describe("T34 · las 7 escenas", () => {
+  anonymous("7 <section> en orden: la salida (h1, lema y sus 3 acciones), las escenas 2-7 con su h2, la vista previa en la 3, el chat rotulado en la 5, el relevo con el repo en la 6 y la meta con la demo y «Dale el primer empujón»", async ({ page }) => {
+    await page.goto("/");
+    await expectScenes(page);
+  });
+
+  anonymous("todo el texto de las escenas (h1, h2 y párrafos) llega a leerse al bajar: entero en pantalla y con opacidad ≥ 0,9", async ({ page }) => {
+    anonymous.setTimeout(180_000);
+    await page.goto("/");
+    expect(await unreadable(page), "textos que nunca llegan a leerse").toEqual([]);
+  });
+
+  anonymous("SSR: el HTML inicial ya trae el h1 «Inercia» y los dos botones demo, y ningún <canvas>", async ({ request }) => {
+    const html = await (await request.get("/")).text();
+    expect(html, "el h1 con «Inercia» en el HTML").toMatch(/<h1[^>]*>[\s\S]*?Inercia[\s\S]*?<\/h1>/);
+    const demos = html.match(/<button[^>]*>(?:(?!<\/button>)[\s\S])*?Probar con la cuenta demo/g) ?? [];
+    expect(demos, "los dos botones demo en el HTML").toHaveLength(2);
+    expect(html, "ningún <canvas> en el HTML: el 3D se monta en el cliente").not.toMatch(/<canvas/i);
+  });
+});
+
+anonymous.describe("T34 · sin JavaScript", () => {
+  anonymous.use({ javaScriptEnabled: false });
+
+  anonymous("la estructura entera, todo el texto legible, la ilustración estática y ningún canvas", async ({ page }) => {
+    anonymous.setTimeout(180_000);
+    await page.goto("/");
+    await expectScenes(page);
+    for (const demo of await button(page, DEMO).all()) {
+      await expect(demo).toBeVisible();
+      await expect(demo).toBeEnabled();
+    }
+    expect(await staticArt(page), "la ilustración estática en la primera pantalla").toBeGreaterThan(0);
+    expect(await canvases(page), "sin JavaScript no hay canvas").toEqual([]);
+    await expect(marcador(page), "el marcador está en el HTML").toHaveCount(1);
+    await expect(marcador(page), "el marcador enseña una cifra").toHaveText(/^\d+$/);
+    expect(await unreadable(page), "textos que nunca llegan a leerse").toEqual([]);
+  });
+
+  anonymous("los enlaces funcionan: «Entrar» → /login, «Crear cuenta» y «Dale el primer empujón» → /registro", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Entrar", exact: true }).click();
+    await expect(page).toHaveURL(LOGIN_URL);
+    for (const name of ["Crear cuenta", CTA]) {
+      await page.goto("/");
+      await page.getByRole("link", { name, exact: true }).click();
+      await expect(page).toHaveURL(/\/registro\/?$/);
+    }
+  });
+});
+
+// ---------------------------------------------------------------- 3D, respaldo y carga
+
+anonymous.describe("T34 · 3D en escritorio con WebGL", () => {
+  anonymous.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+
+  anonymous("carga diferida: mientras el chunk de three no llega se ve la ilustración y no hay canvas; al llegar, un <canvas> aria-hidden en <main> en la primera pantalla; three no va en el JS inicial y no hay errores en la consola", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto("/login");
+    expect(await hasWebGL(page), "este navegador no tiene WebGL: el test no puede comprobar el canvas").toBe(true);
+
+    // Se retiene cada script que lleve three/R3F hasta haber comprobado el estado de «mientras carga».
+    const held: string[] = [];
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/_next\/static\/.+\.js(\?.*)?$/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.body();
+      if (THREE_JS.test(body.toString("utf8"))) {
+        held.push(route.request().url());
+        await gate;
+      }
+      const headers = { ...response.headers() };
+      delete headers["content-encoding"];
+      delete headers["content-length"];
+      await route.fulfill({ status: response.status(), headers, body });
+    });
+    try {
+      await page.goto("/");
+      await expect.poll(() => held.length, { message: "la portada pide un chunk con three/R3F después de cargar" }).toBeGreaterThan(0);
+      expect(await canvases(page), "mientras carga el 3D no hay canvas").toEqual([]);
+      expect(await staticArt(page), "mientras carga el 3D se ve la ilustración estática").toBeGreaterThan(0);
+
+      const html = await (await page.request.get("/")).text();
+      const initial = new Set([...html.matchAll(/static\/chunks\/[^"'\\\s]+\.js/g)].map((m) => `/_next/${m[0]}`));
+      expect(initial.size, "el HTML inicial enlaza chunks de JS").toBeGreaterThan(0);
+      expect(held.filter((url) => initial.has(new URL(url).pathname)), "chunks con three/R3F en el HTML inicial").toEqual([]);
+    } finally {
+      release();
+    }
+
+    await expect.poll(async () => (await canvases(page)).length, { message: "aparece el canvas" }).toBeGreaterThan(0);
+    await page.waitForTimeout(1500);
+    const all = await canvases(page);
+    expect(all, "un solo canvas").toHaveLength(1);
+    const [canvas] = all;
+    expect(canvas.inMain, "el canvas, dentro de <main>").toBe(true);
+    expect(canvas.hidden, "el canvas es aria-hidden").toBe(true);
+    expect(canvas.top < 800 && canvas.bottom > 0, "el canvas está en la primera pantalla").toBe(true);
+    expect(canvas.w >= 200 && canvas.h >= 150, `el canvas tiene tamaño (${canvas.w}×${canvas.h})`).toBe(true);
+    expect(canvas.opacity, "el canvas se ve").toBeGreaterThan(0.5);
+    expect(errors, "errores en la consola").toEqual([]);
+  });
+
+  anonymous("dpr limitado a 1,5: con deviceScaleFactor 2, el canvas no tiene más de 1,5 píxeles por píxel CSS", async ({ page }) => {
+    await page.goto("/");
+    expect(await hasWebGL(page), "este navegador no tiene WebGL").toBe(true);
+    await expect.poll(async () => (await canvases(page)).length, { message: "aparece el canvas" }).toBeGreaterThan(0);
+    await page.waitForTimeout(1000);
+    const [canvas] = await canvases(page);
+    expect(canvas.scaleX, "píxeles del canvas por píxel CSS (ancho)").toBeLessThanOrEqual(1.51);
+    expect(canvas.scaleY, "píxeles del canvas por píxel CSS (alto)").toBeLessThanOrEqual(1.51);
+  });
+
+  anonymous("el scroll de las escenas 1-4 hace pintar el canvas y, en la meta (fuera de pantalla), el render se pausa: 0 llamadas de dibujo en 1,5 s", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as Record<string, number>;
+      w.__draws = 0;
+      for (const ctor of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+        if (!ctor) continue;
+        const proto = ctor.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+        for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) {
+          const original = proto[name];
+          if (typeof original !== "function") continue;
+          proto[name] = function (this: unknown, ...args: unknown[]) {
+            w.__draws++;
+            return original.apply(this, args);
+          };
+        }
+      }
+    });
+    const draws = () => page.evaluate(() => (window as unknown as Record<string, number>).__draws);
+    await page.goto("/");
+    await expect(scenes(page), "7 escenas").toHaveCount(7);
+    expect(await hasWebGL(page), "este navegador no tiene WebGL").toBe(true);
+    await expect.poll(async () => (await canvases(page)).length, { message: "aparece el canvas" }).toBeGreaterThan(0);
+    await page.waitForTimeout(1000);
+
+    const before = await draws();
+    const target = await scene(page, 4).evaluate((s) => s.getBoundingClientRect().top + window.scrollY);
+    for (let k = 1; k <= 10; k++) {
+      await page.evaluate((top) => window.scrollTo(0, top), (target * k) / 10);
+      await page.waitForTimeout(150);
+    }
+    expect(await draws(), "al hacer scroll por las escenas 1-4 el canvas pinta").toBeGreaterThan(before);
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(1000);
+    const resting = await draws();
+    await page.waitForTimeout(1500);
+    expect((await draws()) - resting, "llamadas de dibujo con la portada en la meta (el canvas fuera de pantalla)").toBe(0);
+  });
+});
+
+anonymous.describe("T34 · respaldo sin 3D", () => {
+  anonymous.use({ viewport: { width: 1280, height: 800 } });
+
+  anonymous("sin WebGL: la ilustración estática, ningún canvas en toda la página y sin errores en la consola", async ({ page }) => {
+    await page.addInitScript(() => {
+      for (const ctor of [window.HTMLCanvasElement, window.OffscreenCanvas]) {
+        if (!ctor) continue;
+        const proto = ctor.prototype as unknown as { getContext: (type: string, ...rest: unknown[]) => unknown };
+        const original = proto.getContext;
+        proto.getContext = function (this: unknown, type: string, ...rest: unknown[]) {
+          return /webgl/i.test(type) ? null : original.call(this, type, ...rest);
+        };
+      }
+    });
+    const errors = watchErrors(page);
+    await page.goto("/");
+    expect(await hasWebGL(page), "la simulación quita WebGL").toBe(false);
+    await page.waitForTimeout(2000);
+    expect(await staticArt(page), "la ilustración estática en la primera pantalla").toBeGreaterThan(0);
+    await scrollThrough(page);
+    expect(await canvases(page), "sin WebGL no hay canvas").toEqual([]);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await staticArt(page), "la ilustración sigue al volver arriba").toBeGreaterThan(0);
+    expect(errors, "errores en la consola").toEqual([]);
+  });
+
+  anonymous("con movimiento reducido: la ilustración, ningún canvas, nada se desplaza ni escala (tampoco lo ligado al scroll), el marcador no cambia y sin errores", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await expect(scenes(page), "7 escenas").toHaveCount(7);
+    await page.waitForTimeout(2000);
+    expect(await staticArt(page), "la ilustración estática en la primera pantalla").toBeGreaterThan(0);
+
+    const values = await marcadorAlongScenes(page);
+    expect(values.every((v) => /^\d+$/.test(v)), `el marcador enseña cifras: ${values.join(", ")}`).toBe(true);
+    expect(new Set(values).size, `con reduce el marcador no cambia: ${values.join(", ")}`).toBe(1);
+
+    await scrollThrough(page);
+    expect(await canvases(page), "con movimiento reducido no hay canvas").toEqual([]);
+    // Las animaciones vivas (también las ligadas al scroll, que no tienen duración) que tocan algo más que la opacidad.
+    const scrollTop = await scene(page, 3).evaluate((s) => s.getBoundingClientRect().top + window.scrollY);
+    await page.evaluate((top) => window.scrollTo(0, top), scrollTop);
+    await page.waitForTimeout(300);
+    const live = await page.evaluate(() =>
+      document.getAnimations().flatMap((a) => {
+        const effect = a.effect as KeyframeEffect | null;
+        const props = new Set((effect?.getKeyframes() ?? []).flatMap((k) => Object.keys(k)));
+        for (const meta of ["offset", "computedOffset", "easing", "composite"]) props.delete(meta);
+        if (a instanceof CSSTransition) props.add(a.transitionProperty);
+        const moved = [...props].filter((p) => p !== "opacity");
+        const target = effect?.target as Element | null;
+        return moved.length ? [`${target?.tagName.toLowerCase() ?? "?"} «${(target?.textContent ?? "").trim().slice(0, 30)}»: ${moved.join("+")}`] : [];
+      }),
+    );
+    expect(live, "con reduce, animaciones que mueven algo").toEqual([]);
+    expect(await moving(page, ""), "con reduce, transiciones o animaciones declaradas que no son de opacidad").toEqual([]);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await staticArt(page), "la ilustración sigue al volver arriba").toBeGreaterThan(0);
+    expect(errors, "errores en la consola").toEqual([]);
+  });
+});
+
+anonymous.describe("T34 · carga", () => {
+  anonymous("/login y /registro no descargan three ni R3F (y / sí, tras cargar: la detección funciona)", async ({ page }) => {
+    for (const path of ["/login", "/registro"]) {
+      const scripts = watchScripts(page);
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(1500);
+      const all = await scripts();
+      expect(all.length, `${path}: descarga JS`).toBeGreaterThan(0);
+      expect(all.filter((s) => s.three).map((s) => s.url), `${path}: scripts con three/R3F`).toEqual([]);
+      page.removeAllListeners("response");
+    }
+    const scripts = watchScripts(page);
+    await page.goto("/");
+    expect(await hasWebGL(page), "este navegador no tiene WebGL").toBe(true);
+    await expect.poll(async () => (await canvases(page)).length, { message: "aparece el canvas" }).toBeGreaterThan(0);
+    expect((await scripts()).some((s) => s.three), "en / se descarga three/R3F: si no, la detección no vale").toBe(true);
+  });
+
+  anonymous("el LCP es texto de la salida (el h1, el lema, la explicación o el CTA), no una imagen ni el canvas", async ({ page }) => {
+    await page.goto("/");
+    await page.waitForTimeout(2500);
+    const lcp = await page.evaluate(
+      () =>
+        new Promise<{ url: string; inSalida: boolean; decorative: boolean; tag: string; text: string } | null>((resolve) => {
+          new PerformanceObserver((list) => {
+            const entry = list.getEntries().at(-1) as (PerformanceEntry & { element: Element | null; url: string }) | undefined;
+            const el = entry?.element ?? null;
+            const salida = [...document.querySelectorAll("main section")].find((s) => !s.parentElement?.closest("section"));
+            resolve(
+              entry
+                ? {
+                    url: entry.url,
+                    inSalida: !!el && !!salida && salida.contains(el),
+                    decorative: !!el?.closest('[aria-hidden="true"]'),
+                    tag: el?.tagName.toLowerCase() ?? "",
+                    text: (el?.textContent ?? "").trim().slice(0, 60),
+                  }
+                : null,
+            );
+          }).observe({ type: "largest-contentful-paint", buffered: true });
+          setTimeout(() => resolve(null), 3000);
+        }),
+    );
+    expect(lcp, "hay una entrada de LCP").not.toBeNull();
+    expect(lcp!.url, `el LCP es texto, no una imagen (${lcp!.tag} «${lcp!.text}»)`).toBe("");
+    expect(lcp!.inSalida && !lcp!.decorative, `el LCP está en la salida y no es decorativo (${lcp!.tag} «${lcp!.text}»)`).toBe(true);
+  });
+});
+
+withSession("T34 · /app no descarga three ni R3F", async ({ page }) => {
+  const scripts = watchScripts(page);
+  await openApp(page);
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1500);
+  const all = await scripts();
+  expect(all.length, "/app descarga JS").toBeGreaterThan(0);
+  expect(all.filter((s) => s.three).map((s) => s.url), "/app: scripts con three/R3F").toEqual([]);
+});
+
+// ---------------------------------------------------------------- El marcador
+
+anonymous.describe("T34 · el marcador", () => {
+  anonymous.use({ viewport: { width: 1280, height: 800 } });
+
+  anonymous("un solo [data-marcador] aria-hidden con cifras en Big Shoulders tabulares, en pantalla en la salida y en la escena 4, que sube al bajar por las escenas 1-4 (nunca baja)", async ({ page }) => {
+    await page.goto("/");
+    await expect(scenes(page), "7 escenas").toHaveCount(7);
+    const m = marcador(page);
+    await expect(m, "un solo marcador").toHaveCount(1);
+    await expect(m).toBeInViewport();
+    const look = await m.evaluate((el) => ({
+      hidden: el.closest('[aria-hidden="true"]') !== null,
+      numeric: getComputedStyle(el).fontVariantNumeric,
+      inCanvas: el.closest("canvas") !== null,
+    }));
+    expect(look.hidden, "el marcador es aria-hidden").toBe(true);
+    expect(look.numeric, "cifras tabulares").toContain("tabular-nums");
+    expect(await families(m), "el marcador en Big Shoulders").toContain("bigshoulders");
+
+    const values = await marcadorAlongScenes(page);
+    expect(values.every((v) => /^\d+$/.test(v)), `el marcador enseña cifras: ${values.join(", ")}`).toBe(true);
+    const numbers = values.map(Number);
+    expect(numbers.every((n, i) => i === 0 || n >= numbers[i - 1]), `al bajar, el marcador no baja: ${values.join(", ")}`).toBe(true);
+    expect(numbers.at(-1)!, `al llegar a la escena 4 el marcador ha subido: ${values.join(", ")}`).toBeGreaterThan(numbers[0]);
+    await expect(m, "el marcador se ve en la escena 4").toBeInViewport();
+  });
+});
+
+// ---------------------------------------------------------------- Calidad: axe, teclado y móvil
+
+anonymous.describe("T34 · calidad", () => {
+  anonymous("D-11 · axe sin serious ni critical en cada escena (traída a pantalla) y en la página entera, con y sin movimiento reducido", async ({ page }) => {
+    anonymous.setTimeout(180_000);
+    const serious = async (include?: string) => {
+      const builder = new AxeBuilder({ page }).exclude("nextjs-portal");
+      const { violations } = await (include ? builder.include(include) : builder).analyze();
+      return violations
+        .filter((v) => v.impact === "serious" || v.impact === "critical")
+        .map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
+    };
+    await page.goto("/");
+    await expect(scenes(page), "7 escenas").toHaveCount(7);
+    await page.waitForTimeout(1500);
+    expect(await serious(), "página entera, arriba").toEqual([]);
+    await page.evaluate(() =>
+      [...document.querySelectorAll("main section")]
+        .filter((s) => !s.parentElement?.closest("section"))
+        .forEach((s, i) => s.setAttribute("data-e2e-escena", String(i + 1))),
+    );
+    for (let n = 1; n <= 7; n++) {
+      await scene(page, n).evaluate((s) => s.scrollIntoView({ block: "start" }));
+      await page.waitForTimeout(600);
+      expect(await serious(`[data-e2e-escena="${n}"]`), `escena ${n}`).toEqual([]);
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.waitForTimeout(1000);
+    expect(await serious(), "página entera con movimiento reducido").toEqual([]);
+  });
+
+  anonymous("D-11 · solo con teclado: Tab llega (con foco visible) al demo de la salida, al enlace del repo y al demo de la meta, y Enter en este con 500 anuncia el genérico en la meta", async ({ page }) => {
+    for (const target of [scene(page, 1).getByRole("button", { name: DEMO, exact: true }), repoLink(page).first()]) {
+      await page.goto("/");
+      await expect(scenes(page), "7 escenas").toHaveCount(7);
+      await tabTo(page, target);
+    }
+    await failServerActions(page);
+    await page.goto("/");
+    await expect(scenes(page), "7 escenas").toHaveCount(7);
+    await tabTo(page, scene(page, 7).getByRole("button", { name: DEMO, exact: true }));
+    await page.keyboard.press("Enter");
+    await expect(scene(page, 7).getByRole("alert").filter({ hasText: GENERIC })).toBeVisible();
+  });
+
+  anonymous("D-12 · a 375×812: sin scroll horizontal en ninguna escena y los dos demos, «Entrar», «Crear cuenta», «Dale el primer empujón» y el enlace del repo ≥ 44×44", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/");
+    await expect(scenes(page), "7 escenas").toHaveCount(7);
+    for (let n = 1; n <= 7; n++) {
+      await scene(page, n).evaluate((s) => s.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(300);
+      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(scrollWidth, `scroll horizontal a 375 px en la escena ${n}`).toBeLessThanOrEqual(clientWidth);
+    }
+    const targets = [
+      ...(await button(page, DEMO).all()),
+      page.getByRole("link", { name: "Entrar", exact: true }),
+      page.getByRole("link", { name: "Crear cuenta", exact: true }),
+      page.getByRole("link", { name: CTA, exact: true }),
+      repoLink(page).first(),
+    ];
+    expect(targets.length, "los dos demos y los 4 enlaces").toBe(6);
+    for (const target of targets) {
+      await target.scrollIntoViewIfNeeded();
+      const box = await target.boundingBox();
+      const name = ((await target.textContent()) ?? "").trim();
+      expect(box, `«${name}» visible`).not.toBeNull();
+      expect(box!.width, `ancho de «${name}»`).toBeGreaterThanOrEqual(44);
+      expect(box!.height, `alto de «${name}»`).toBeGreaterThanOrEqual(44);
+    }
+    expect(errors, "errores en la consola").toEqual([]);
+  });
+});

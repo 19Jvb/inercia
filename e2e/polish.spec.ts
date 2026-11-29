@@ -57,7 +57,8 @@ function watchGoogleFonts(page: Page) {
 // ---------------------------------------------------------------- Páginas públicas (sin sesión, sin logins)
 
 const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Inercia", exact: true });
-const POINTS = ["Marca cada día", "Mira crecer tu racha", "Tus datos son solo tuyos"];
+/** T34: los h2 de las escenas 2 a 7 de la portada (los 3 puntos de T10 pasan a ser escenas). */
+const SCENES = [/^Cada día es una lama\.?$/, /^La racha es velocidad\.?$/, /^Fallar frena, no borra\.?$/, /^También desde Telegram\.?$/, /^Hecha por un relevo de agentes\.?$/, /\bmeta\b/i];
 
 anonymous.describe("T11 · páginas públicas", () => {
   // T33: Big Shoulders (títulos, marca y cifras; en next/font se llama «Big Shoulders», con el eje opsz de la versión
@@ -87,18 +88,20 @@ anonymous.describe("T11 · páginas públicas", () => {
     });
   }
 
-  anonymous("5 · landing: sin 3 tarjetas (ningún punto va en una caja con fondo, sombra o borde en los 4 lados) y los 3 h2 siguen", async ({ page }) => {
+  // T34: los puntos pasan a ser escenas. Una escena puede tener su fondo (es una banda de la pista a todo el ancho), pero
+  // su h2 no va dentro de una tarjeta: se mira del h2 hacia arriba hasta su <section>, sin contarla.
+  anonymous("5 · landing: sin tarjetas (ningún h2 de escena va en una caja con fondo, sombra o borde en los 4 lados dentro de su escena) y los 6 h2 siguen", async ({ page }) => {
     await page.goto("/");
-    for (const title of POINTS) {
-      await expect(page.getByRole("heading", { level: 2, name: title, exact: true }), `h2 «${title}»`).toBeVisible();
+    for (const name of SCENES) {
+      await expect(page.getByRole("heading", { level: 2, name }), `h2 ${name}`).toHaveCount(1);
     }
-    const boxes = await page.evaluate((titles) => {
-      const h2s = [...document.querySelectorAll("h2")].filter((h) => titles.includes((h.textContent ?? "").trim()));
-      let common: Element | null = h2s[0];
-      while (common && !h2s.every((h) => common!.contains(h))) common = common.parentElement;
+    const boxes = await page.evaluate((sources) => {
+      const patterns = sources.map(([source, flags]) => new RegExp(source, flags));
+      const h2s = [...document.querySelectorAll("h2")].filter((h) => patterns.some((re) => re.test((h.textContent ?? "").trim())));
       const found: string[] = [];
       for (const h of h2s) {
-        for (let n: Element | null = h; n && n !== common; n = n.parentElement) {
+        const scene = h.closest("section");
+        for (let n: Element | null = h; n && n !== scene; n = n.parentElement) {
           const s = getComputedStyle(n);
           const sides = ["top", "right", "bottom", "left"].filter(
             (side) => parseFloat(s.getPropertyValue(`border-${side}-width`)) > 0 && !["none", "hidden"].includes(s.getPropertyValue(`border-${side}-style`)),
@@ -112,8 +115,8 @@ anonymous.describe("T11 · páginas públicas", () => {
         }
       }
       return found;
-    }, POINTS);
-    expect(boxes, "los puntos van como lista ligera, sin cajas").toEqual([]);
+    }, SCENES.map((re) => [re.source, re.flags] as const));
+    expect(boxes, "los h2 de las escenas, sin cajas").toEqual([]);
   });
 
   // Actualizado en T11c (criterio nuevo, aprobado por el humano en tasks/todo.md): la fila ya no es «LMXJVSD», sino 7 días
@@ -223,11 +226,25 @@ anonymous.describe("T11 · páginas públicas", () => {
 
   // T11b amplía la regla de T11 (aprobado por el humano, tasks/todo.md): en reposo solo se permite la lista blanca
   // (aquí, el feedback al pulsar los botones); con reduce, nada.
-  anonymous("8 · en /, /login y /registro solo se mueve la lista blanca de T11b (botones: transform ≤ 160 ms) y con reduce nada", async ({ page }) => {
+  // T34: en «/», las escenas 2 a 7 entran al hacer scroll, el escenario decorativo de la salida (la ilustración y el
+  // canvas) puede fundirse y el marcador cuenta: eso se juzga en portada.spec y aquí no se mira. El resto de la salida
+  // (el h1, el lema, el texto y sus acciones: el LCP) sigue sin moverse al cargar.
+  anonymous("8 · en /, /login y /registro solo se mueve la lista blanca de T11b (botones: transform ≤ 160 ms; en / fuera de las escenas 2-7, del escenario de la salida y del marcador) y con reduce nada", async ({ page }) => {
     for (const path of ["/", "/login", "/registro"]) {
       await page.goto(path);
       await page.getByRole("heading", { level: 1 }).first().waitFor();
-      expect(await motionOutsideWhitelist(page), `${path}: movimiento fuera de la lista blanca`).toEqual([]);
+      let free = "";
+      if (path === "/") {
+        await page.evaluate(() => {
+          const scenes = [...document.querySelectorAll("main section")].filter((s) => !s.parentElement?.closest("section"));
+          scenes.slice(1).forEach((s) => s.setAttribute("data-e2e-libre", ""));
+          for (const el of scenes[0]?.querySelectorAll('[aria-hidden="true"]') ?? []) {
+            if (!el.closest("h1") && (el.matches("svg, img, canvas") || el.querySelector("svg, img, canvas"))) el.setAttribute("data-e2e-libre", "");
+          }
+        });
+        free = "[data-e2e-libre], [data-marcador], canvas";
+      }
+      expect(await motionOutsideWhitelist(page, free), `${path}: movimiento fuera de la lista blanca`).toEqual([]);
     }
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const path of ["/", "/login", "/registro"]) {

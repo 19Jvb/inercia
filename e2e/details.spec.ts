@@ -27,15 +27,14 @@ import {
 // vacía) y polish.spec (/app con hábitos): no se repite aquí.
 
 const DEMO = "Probar con la cuenta demo";
-const POINTS = ["Marca cada día", "Mira crecer tu racha", "Tus datos son solo tuyos"];
 const PRIVACY = "Nadie más ve tus hábitos: cada cuenta solo puede leer y editar los suyos.";
 // T33: la voz de impulso («Empieza tu cadena» pasa a «Dale el primer empujón», con el mismo destino).
 const CTA = "Dale el primer empujón";
 const EMPTY = "Aún no tienes hábitos. Crea el primero en «Nuevo hábito».";
 const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
 const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Inercia", exact: true });
-const point = (page: Page, title: string) =>
-  page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name: title, exact: true }) });
+// T34: la portada es un recorrido de 7 escenas, cada una un <section> de primer nivel; la meta es la 7.
+const scenes = (page: Page) => page.locator("main section:not(section section)");
 
 // ---------------------------------------------------------------- Landing
 
@@ -53,34 +52,41 @@ anonymous.describe("T11c · landing", () => {
     expect(svgs.some((s) => s.w > 0 && s.h > 0), "el glifo se ve").toBe(true);
   });
 
-  anonymous("tercer punto: el mismo título «Tus datos son solo tuyos» con el texto exacto «Nadie más ve tus hábitos: cada cuenta solo puede leer y editar los suyos.»", async ({ page }) => {
+  // T34: los 3 puntos pasan a ser escenas; la frase de privacidad, exacta, sigue en la portada (en alguna escena).
+  anonymous("la frase exacta «Nadie más ve tus hábitos: cada cuenta solo puede leer y editar los suyos.» se lee en una escena de la portada", async ({ page }) => {
     await page.goto("/");
-    const third = point(page, POINTS[2]);
-    await expect(third, "el punto «Tus datos son solo tuyos» en un <li>").toHaveCount(1);
-    await expect(third.getByText(PRIVACY, { exact: true })).toBeVisible();
+    const privacy = scenes(page).getByText(PRIVACY, { exact: true });
+    await expect(privacy, "la frase de privacidad, una vez, dentro de una escena").toHaveCount(1);
+    await privacy.scrollIntoViewIfNeeded();
+    await expect(privacy).toBeVisible();
   });
 
   for (const width of [1280, 375]) {
-    anonymous(`a ${width} px: el CTA final «${CTA}» → /registro va después de los 3 puntos en el DOM y en pantalla, y no duplica «Entrar», «Crear cuenta» ni el botón demo`, async ({ page }) => {
+    anonymous(`a ${width} px: el CTA final «${CTA}» → /registro va en la meta (escena 7), después de las otras 6 escenas en el DOM y en pantalla; «Entrar» y «Crear cuenta» no se duplican y el botón demo sale solo en la salida y en la meta`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
+      await expect(scenes(page), "7 escenas").toHaveCount(7);
       const cta = link(page, CTA);
       await expect(cta, `un solo enlace «${CTA}»`).toHaveCount(1);
+      await expect(scenes(page).nth(6).getByRole("link", { name: CTA, exact: true }), `«${CTA}» en la meta`).toHaveCount(1);
+      await cta.scrollIntoViewIfNeeded();
       await expect(cta).toBeVisible();
-      const ctaBox = (await cta.boundingBox())!;
-      for (const title of POINTS) {
-        const li = point(page, title);
-        await expect(li, `el punto «${title}» en un <li>`).toHaveCount(1);
-        const after = await li.evaluate(
+      const ctaTop = await cta.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      for (let i = 0; i < 6; i++) {
+        const scene = scenes(page).nth(i);
+        const after = await scene.evaluate(
           (el, ctaEl) => (el.compareDocumentPosition(ctaEl as Node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 && !el.contains(ctaEl as Node),
           await cta.elementHandle(),
         );
-        expect(after, `«${CTA}» va después de «${title}» en el DOM`).toBe(true);
-        const box = (await li.boundingBox())!;
-        expect(ctaBox.y, `«${CTA}» está más abajo que «${title}» en pantalla`).toBeGreaterThanOrEqual(box.y + box.height - 1);
+        expect(after, `«${CTA}» va después de la escena ${i + 1} en el DOM`).toBe(true);
+        // En coordenadas de página: las escenas pueden ser más altas que la pantalla.
+        const top = await scene.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+        expect(ctaTop, `«${CTA}» está más abajo que el comienzo de la escena ${i + 1}`).toBeGreaterThan(top);
       }
       for (const name of ["Entrar", "Crear cuenta"]) await expect(link(page, name), `un solo enlace «${name}»`).toHaveCount(1);
-      await expect(button(page, DEMO), "un solo botón demo").toHaveCount(1);
+      await expect(button(page, DEMO), "dos botones demo").toHaveCount(2);
+      await expect(scenes(page).first().getByRole("button", { name: DEMO, exact: true }), "el demo de la salida").toHaveCount(1);
+      await expect(scenes(page).nth(6).getByRole("button", { name: DEMO, exact: true }), "el demo de la meta").toHaveCount(1);
       await cta.click();
       await expect(page).toHaveURL(/\/registro\/?$/);
     });
@@ -96,7 +102,9 @@ anonymous.describe("T11c · landing", () => {
   anonymous(`D-12 · a 375×812 sin scroll horizontal y «${CTA}» ≥ 44×44`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
-    await expectFitsMobile(page, [DEMO]);
+    await expectFitsMobile(page, []);
+    await link(page, CTA).scrollIntoViewIfNeeded();
+    await expectFitsMobile(page, []);
     const box = await link(page, CTA).boundingBox();
     expect(box, `«${CTA}» visible`).not.toBeNull();
     expect(box!.width, `ancho de «${CTA}»`).toBeGreaterThanOrEqual(44);

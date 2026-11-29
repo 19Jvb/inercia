@@ -533,10 +533,11 @@ export const moving = (page: Page, allowed: string) =>
  * - las filas <li> (T33): transform y opacity ≤ 240 ms (borrar y la entrada de los datos de ejemplo);
  * - el diálogo: opacity, transform, display y overlay ≤ 200 ms.
  * Se miran también los ::before y ::after. Devuelve una línea por elemento que se sale.
+ * `free` (T34): selector de las zonas que se juzgan con otra regla (las escenas de la portada) y aquí no se miran.
  */
-export const motionOutsideWhitelist = (page: Page) =>
+export const motionOutsideWhitelist = (page: Page, free = "") =>
   page.evaluate(
-    ({ TRANSFORM, COLOR_PROPS }) => {
+    ({ TRANSFORM, COLOR_PROPS, free }) => {
       const list = (v: string) => v.split(/,(?![^(]*\))/).map((x) => x.trim());
       const ms = (v: string) => parseFloat(v) * (v.endsWith("ms") ? 1 : 1000);
       const ctx = document.createElement("canvas").getContext("2d")!;
@@ -549,7 +550,7 @@ export const motionOutsideWhitelist = (page: Page) =>
       };
       const out: string[] = [];
       for (const el of document.querySelectorAll("body *")) {
-        if (el.closest("nextjs-portal")) continue;
+        if (el.closest("nextjs-portal") || (free && el.closest(free))) continue;
         for (const pseudo of ["", "::before", "::after"]) {
           const s = getComputedStyle(el, pseudo || null);
           const durations = list(s.transitionDuration).map(ms);
@@ -596,7 +597,7 @@ export const motionOutsideWhitelist = (page: Page) =>
       }
       return out;
     },
-    { TRANSFORM, COLOR_PROPS },
+    { TRANSFORM, COLOR_PROPS, free },
   );
 
 /**
@@ -740,8 +741,9 @@ export const visibleTexts = (target: Locator) =>
  *   relleno de cada conector de `links`) y `map` (las celdas del mapa: el grupo más grande de hermanos sin texto, pintados
  *   y de 6–20 px, con su centro y si están rellenas).
  */
-export const readPreview = (page: Page) =>
-  page.evaluate(() => {
+export const readPreview = async (page: Page) => {
+  await settlePreview(page);
+  return page.evaluate(() => {
     const root = [...document.querySelectorAll('[aria-hidden="true"], [role="img"]')].find((el) =>
       (el.textContent ?? "").includes("Leer 20 minutos"),
     );
@@ -843,6 +845,33 @@ export const readPreview = (page: Page) =>
       bands: links.map(({ left, right, top, bottom, fill }) => ({ left, right, top, bottom, fill: fill as RGB })),
       map,
     };
+  });
+};
+
+/**
+ * T34: la portada es un recorrido de escenas que pueden entrar al hacer scroll, así que antes de medir la vista previa se
+ * lleva al centro de la pantalla y se espera (hasta 3 s) a que esté opaca y quieta. Si no llega, se mide igual.
+ */
+const settlePreview = (page: Page) =>
+  page.evaluate(async () => {
+    const root = [...document.querySelectorAll('[aria-hidden="true"], [role="img"]')].find((el) =>
+      (el.textContent ?? "").includes("Leer 20 minutos"),
+    );
+    if (!root) return;
+    root.scrollIntoView({ block: "center" });
+    const opacity = (el: Element) => {
+      let o = 1;
+      for (let n: Element | null = el; n; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity);
+      return o;
+    };
+    let last = "";
+    for (let i = 0; i < 30; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const r = root.getBoundingClientRect();
+      const now = `${r.left.toFixed(1)},${r.top.toFixed(1)},${r.width.toFixed(1)},${r.height.toFixed(1)}`;
+      if (now === last && opacity(root) >= 0.99) return;
+      last = now;
+    }
   });
 
 // ---------- La cadena como banda continua (T11d) ----------

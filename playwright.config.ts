@@ -25,7 +25,12 @@ export default defineConfig({
   testIgnore: process.env.BASE_URL ? ["**/telegram-webhook.spec.ts"] : undefined,
   reporter: "list",
   use: { baseURL, actionTimeout: 15_000, navigationTimeout: 30_000, trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // T34: la portada pinta un canvas WebGL. Chromium sin GPU (headless, CI) lo hace con SwiftShader, y desde Chrome 137 ese
+  // respaldo por software solo se activa con --enable-unsafe-swiftshader. portada.spec comprueba que hay WebGL antes de
+  // exigir el canvas, así que un entorno sin él falla con ese mensaje y no en falso.
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"], launchOptions: { args: ["--enable-unsafe-swiftshader"] } } },
+  ],
   // En local, un build de producción (como Vercel): `next dev` no se comporta igual (p. ej., sin Cache-Control
   // private, que cache.spec exige). Si ya hay algo en el puerto 3000, se reutiliza tal cual.
   webServer: process.env.BASE_URL

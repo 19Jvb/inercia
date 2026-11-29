@@ -341,7 +341,7 @@ const confirmDeleteView = (row: HabitRow): View => ({
 // The month as a keyboard, like the web's history: navigation between 2000-01 and the link's month, L–D, and one
 // button per day, always with its number. A day up to today toggles («✅18» when marked, today as «(27)» until it
 // is marked, then «✅27»: short enough for 7 columns); gaps and future days do nothing.
-function calendarView(row: HabitRow, month: string): View {
+export function calendarView(row: HabitRow, month: string): View {
   const { habit_id: id, today } = row;
   const marked = new Set(row.days);
   const dayButton = (day: Day | null) => {
