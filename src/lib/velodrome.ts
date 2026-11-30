@@ -72,9 +72,9 @@ export function trackPoint(at: number, u: number): Point {
 
 // The ride, as (scroll progress, slats ridden): parked on the line, the first scroll sets it rolling, it lights the
 // slats one by one round the right bend (scene 2), gathers speed (scene 3), brakes over a gap of missing slats in the
-// back straight without stopping and picks up again (scene 4). The gap is where every screen sees it from the opening
-// picture on: the back straight faces the camera, tilted towards it by the banking. The days are the lit slats: the
-// gap adds none but takes none away.
+// back straight without stopping and picks up again (scene 4). The gap is where every screen sees it open: the back
+// straight faces the camera, tilted towards it by the banking. The days are the lit slats: the gap adds none but takes
+// none away.
 const RIDE: [number, number][] = [
   [0, 0],
   [0.04, 0.6],
@@ -247,27 +247,40 @@ const apron = (at: number, u: number): Point => {
   return { x: x + nx * u, y: PAINT_LIFT / 2, z: z + nz * u };
 };
 
-// `ground`: flat on the floor, under the wood.
-export type Strip = { color: string; samples: number; a: (t: number) => Point; b: (t: number) => Point; ground?: true };
+// `ground`: flat on the floor, under the wood. `gap`: painted on the gap's slats, so it goes when they fall.
+export type Strip = { color: string; samples: number; a: (t: number) => Point; b: (t: number) => Point; ground?: true; gap?: true };
 
-// The lines run round the lap from one end of the gap to the other: over the gap there are no slats to paint on.
+// The lines on the slats run round the whole lap in two pieces: from one end of the gap to the other, and over it.
 const GAP_FROM = GAP[0] * slatPitch;
 const GAP_TO = GAP[1] * slatPitch;
-const painted = (t: number) => GAP_TO + t * (trackLength - (GAP_TO - GAP_FROM));
-const lap = (u0: number, u1: number, color: string): Strip => ({
-  color,
-  samples: 180,
-  a: (t) => lifted(painted(t), u0, PAINT_LIFT),
-  b: (t) => lifted(painted(t), u1, PAINT_LIFT),
-});
+const lap = (u0: number, u1: number, color: string): Strip[] => {
+  const strip = (from: number, length: number, samples: number): Strip => ({
+    color,
+    samples,
+    a: (t) => lifted(from + t * length, u0, PAINT_LIFT),
+    b: (t) => lifted(from + t * length, u1, PAINT_LIFT),
+  });
+  return [strip(GAP_TO, trackLength - (GAP_TO - GAP_FROM), 180), { ...strip(GAP_FROM, GAP_TO - GAP_FROM, 12), gap: true }];
+};
 
-// The floor of the gap, as deep as a slat: the 3D leaves out the gap's slats and shows this, in translucent ink.
+// The gap opens when the ride reaches scene 4: until then its slats are in place, and then they fall into the pit.
+export const gapOpen = (progress: number) => smoothstep(0.58, 0.64, progress);
+
+// The floor of the gap, as deep as a slat: the 3D shows it, in ink, once the gap's slats have fallen.
 export const gapPit = (): Strip => ({
   color: PAINT.tinta,
   samples: 12,
   a: (t) => lifted(GAP_FROM + t * (GAP_TO - GAP_FROM), 0, -SLAT.thickness),
   b: (t) => lifted(GAP_FROM + t * (GAP_TO - GAP_FROM), TRACK.width, -SLAT.thickness),
 });
+
+// The cut ends of the slats on either side of the gap, in veta: a slope from the surface down to the pit's floor, a
+// little way in, so the edge shows from above.
+const EDGE = 0.12;
+export const gapEdges = (): Strip[] => [
+  { color: PAINT.veta, samples: 1, a: (t) => lifted(GAP_FROM, t * TRACK.width, 0), b: (t) => lifted(GAP_FROM + EDGE, t * TRACK.width, -SLAT.thickness) },
+  { color: PAINT.veta, samples: 1, a: (t) => lifted(GAP_TO - EDGE, t * TRACK.width, -SLAT.thickness), b: (t) => lifted(GAP_TO, t * TRACK.width, 0) },
+];
 
 // What is painted on the track, as strips between two edges (t from 0 to 1 along each): the blue band on the apron,
 // the black measuring line, the red sprinter line, the blue stayers' line, the black rail along the top and the black
@@ -276,9 +289,9 @@ export function paintedStrips(): Strip[] {
   const w = TRACK.width;
   return [
     { color: PAINT.azul, samples: 180, a: (t) => apron(t * trackLength, -0.5), b: (t) => apron(t * trackLength, 0), ground: true },
-    lap(0.05, 0.085, PAINT.tinta),
-    lap(0.27, 0.305, PAINT.esprinter),
-    lap(0.86, 0.895, PAINT.stayers),
+    ...lap(0.05, 0.085, PAINT.tinta),
+    ...lap(0.27, 0.305, PAINT.esprinter),
+    ...lap(0.86, 0.895, PAINT.stayers),
     {
       color: PAINT.tinta,
       samples: 180,

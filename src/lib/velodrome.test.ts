@@ -16,6 +16,8 @@ import {
   bankAt,
   cameraAt,
   frameFor,
+  gapEdges,
+  gapOpen,
   gapPit,
   isGap,
   lapsAt,
@@ -234,15 +236,27 @@ describe("paintedStrips", () => {
 describe("el hueco en la pista", () => {
   const middle = ((GAP[0] + GAP[1]) / 2) * slatPitch;
   const half = ((GAP[1] - GAP[0]) / 2) * slatPitch;
+  const lines = paintedStrips().filter((s) => !s.ground && s.color !== PAINT.tinta);
 
-  it("las líneas de las lamas no se pintan sobre él (la banda azul del suelo y la barandilla, sí)", () => {
-    const laps = paintedStrips().filter((s) => !s.ground && s.color !== PAINT.tinta);
-    expect(laps.length).toBe(2);
-    for (const { a, samples } of laps) {
-      for (const t of steps(samples)) {
-        expect(close(a(t), trackPoint(middle, TRACK.width / 2))).toBeGreaterThan(half * 0.95);
-      }
+  it("las líneas de las lamas dan la vuelta entera: fuera del hueco, y sobre él en un tramo aparte (el que se va con sus lamas)", () => {
+    const outside = lines.filter((s) => !s.gap);
+    const over = lines.filter((s) => s.gap);
+    expect(outside.length).toBe(2);
+    expect(over.map((s) => s.color).sort()).toEqual(outside.map((s) => s.color).sort());
+    for (const { a, samples } of outside) {
+      for (const t of steps(samples)) expect(close(a(t), trackPoint(middle, TRACK.width / 2))).toBeGreaterThan(half * 0.95);
     }
+    for (const { a, b } of over) {
+      expect(close(a(0), trackPoint(GAP[0] * slatPitch, 0))).toBeLessThan(TRACK.width);
+      expect(close(b(1), trackPoint(GAP[1] * slatPitch, 0))).toBeLessThan(TRACK.width);
+      expect(Math.abs(a(0.5).x - trackPoint(middle, 0).x)).toBeLessThan(0.05);
+    }
+  });
+
+  it("sobre el hueco van aparte solo las tres líneas de las lamas (la negra, la roja y la de stayers): la banda azul del suelo, la barandilla y la línea de salida, no", () => {
+    const over = paintedStrips().filter((s) => s.gap);
+    expect(over.map((s) => s.color).sort()).toEqual([PAINT.tinta, PAINT.esprinter, PAINT.stayers].sort());
+    expect(over.some((s) => s.ground)).toBe(false);
   });
 
   it("su suelo cubre el hueco de lado a lado, por debajo de las lamas", () => {
@@ -250,6 +264,54 @@ describe("el hueco en la pista", () => {
     expect(close(pit.a(0), trackPoint(GAP[0] * slatPitch, 0))).toBeLessThan(0.1);
     expect(close(pit.b(1), trackPoint(GAP[1] * slatPitch, TRACK.width))).toBeLessThan(0.1);
     expect(pit.a(0.5).y).toBeLessThan(trackPoint(middle, 0).y);
+  });
+});
+
+describe("gapEdges", () => {
+  it("el canto de las dos lamas cortadas, en veta: en cada extremo del hueco, de la superficie al suelo, de lado a lado y hacia dentro", () => {
+    const edges = gapEdges();
+    expect(edges.map((e) => e.color)).toEqual([PAINT.veta, PAINT.veta]);
+    const pit = gapPit();
+    const ends = [GAP[0] * slatPitch, GAP[1] * slatPitch];
+    edges.forEach((edge, i) => {
+      const top = i === 0 ? edge.a : edge.b;
+      const bottom = i === 0 ? edge.b : edge.a;
+      for (const t of [0, 1]) {
+        expect(close(top(t), trackPoint(ends[i], t * TRACK.width))).toBeLessThan(1e-9);
+        const floor = (t === 0 ? pit.a : pit.b)(i);
+        expect(bottom(t).y).toBeLessThan(top(t).y);
+        expect(bottom(t).y).toBeCloseTo(floor.y, 6);
+      }
+      const inward = Math.abs(bottom(0.5).x - trackPoint(ends[i], 0).x);
+      expect(inward).toBeGreaterThan(0.05);
+      expect(inward).toBeLessThan(slatPitch / 2);
+      expect(Math.sign(bottom(0.5).x - top(0.5).x)).toBe(Math.sign(trackPoint((GAP[0] + GAP[1]) * slatPitch / 2, 0).x - top(0.5).x));
+    });
+  });
+});
+
+describe("gapOpen", () => {
+  it("en la salida y en las escenas 2 y 3 las lamas del hueco siguen en su sitio", () => {
+    for (const p of steps(100).filter((p) => p <= 0.57)) expect(gapOpen(p), `${p}`).toBe(0);
+  });
+
+  it("al llegar a la escena 4 caen, y el hueco queda abierto antes de que la esfera llegue a él y hasta el final", () => {
+    const reached = steps(1000).find((p) => rideAt(p).distance >= GAP[0])!;
+    expect(gapOpen(reached)).toBe(1);
+    for (const p of steps(100).filter((p) => p >= 0.66)) expect(gapOpen(p), `${p}`).toBe(1);
+  });
+
+  it("cae sin saltos y nunca vuelve atrás al bajar", () => {
+    const values = steps(1000).map(gapOpen);
+    for (let i = 1; i < values.length; i++) {
+      expect(values[i]).toBeGreaterThanOrEqual(values[i - 1]);
+      expect(values[i] - values[i - 1]).toBeLessThan(0.05);
+    }
+  });
+
+  it("se queda dentro de [0, 1] fuera del recorrido", () => {
+    expect(gapOpen(-1)).toBe(0);
+    expect(gapOpen(2)).toBe(1);
   });
 });
 
@@ -261,21 +323,6 @@ describe("trackFrame", () => {
       const b = trackPoint(at + 0.001, 0);
       expect(tx).toBeCloseTo((b.x - a.x) / 0.001, 3);
       expect(tz).toBeCloseTo((b.z - a.z) / 0.001, 3);
-    }
-  });
-});
-
-describe("el hueco en el dibujo estático", () => {
-  it("se ve también en móvil: sus lamas caen dentro del marco de REF_ASPECT, el que se ve en una pantalla estrecha", () => {
-    const camera = cameraAt(0);
-    for (let slat = GAP[0]; slat <= GAP[1]; slat++) {
-      for (const u of [0, TRACK.width]) {
-        const { x, y } = project(trackPoint(slat * slatPitch, u), camera, FOV, REF_ASPECT, 100);
-        expect(x, `lama ${slat}`).toBeGreaterThan(4);
-        expect(x, `lama ${slat}`).toBeLessThan(REF_ASPECT * 100 - 4);
-        expect(y, `lama ${slat}`).toBeGreaterThan(5);
-        expect(y, `lama ${slat}`).toBeLessThan(95);
-      }
     }
   });
 });

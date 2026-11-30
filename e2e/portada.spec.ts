@@ -24,15 +24,17 @@ import {
 // que se encienden, el frenazo de la escena 4, la cámara) se revisa con capturas en el modo 2; aquí, lo comprobable.
 //
 // Lo que fija Testing (además de la especificación):
-// - Las escenas son los <section> de primer nivel de <main> (los que no están dentro de otro <section>), 7 y en orden.
-//   La 1 (salida) lleva el h1 «Inercia», el lema, «Probar con la cuenta demo», «Entrar» y «Crear cuenta». Las 2 a 7
-//   llevan como primer h2: «Cada día es una lama», «La racha es velocidad», «Fallar frena, no borra», «También desde
-//   Telegram», «Hecha por un relevo de agentes» (con o sin punto final) y, la meta, un h2 con la palabra «meta». La meta
-//   lleva otra vez «Probar con la cuenta demo» y el CTA «Dale el primer empujón» → /registro (de T33).
+// - Las escenas son los <section> de primer nivel de <main> (los que no están dentro de otro <section>), 6 y en orden
+//   (T38: sale la escena del relevo de agentes). La 1 (salida) lleva el h1 «Inercia», el lema, «Probar con la cuenta
+//   demo», «Entrar» y «Crear cuenta». Las 2 a 6 llevan como primer h2: «Cada día es una lama», «La racha es velocidad»,
+//   «Fallar frena, no borra», «También desde Telegram» (con o sin punto final) y, la meta, un h2 con la palabra «meta».
+//   La meta lleva otra vez «Probar con la cuenta demo» y el CTA «Dale el primer empujón» → /registro (de T33).
 // - Escena 3: la vista previa (el aria-hidden con «Leer 20 minutos») y un texto legible (no aria-hidden) con «ejemplo».
 //   Escena 5: el texto «Así se ve en Telegram» (no aria-hidden) y ningún control (button, input, select, textarea ni
-//   tabindex): el chat es una ilustración. Escena 6: «Orquestador», «Develop» y «Testing», y un enlace (nombre con
-//   «GitHub» o «repo») a https://github.com/<dueño>/<repo>.
+//   tabindex): el chat es una ilustración.
+// - T38: en la portada no queda nada del relevo: ningún enlace a github.com (ningún <a> cuyo href lo contenga) y ningún
+//   texto del documento (nodos de texto fuera de script, style, noscript y template) con las palabras «Orquestador»,
+//   «Develop» o «Testing».
 // - La ilustración estática: un <svg> (o <img>) aria-hidden de 200×100 px o más en la primera pantalla, fuera del h1.
 // - El canvas: aria-hidden, dentro de <main> y en la primera pantalla. Con movimiento reducido o sin WebGL, ninguno.
 // - El marcador: el único elemento con el atributo `data-marcador`, cuyo texto son solo cifras, en Big Shoulders con
@@ -49,17 +51,17 @@ const DEMO = "Probar con la cuenta demo";
 const CTA = "Dale el primer empujón";
 const LEMA = "Lo difícil es empezar. Después, todo empuja.";
 const TELEGRAM = "Así se ve en Telegram";
-const AGENTS = ["Orquestador", "Develop", "Testing"];
-/** Los h2 de las escenas 2 a 7, en orden. */
-const SCENES = [/^Cada día es una lama\.?$/, /^La racha es velocidad\.?$/, /^Fallar frena, no borra\.?$/, /^También desde Telegram\.?$/, /^Hecha por un relevo de agentes\.?$/, /\bmeta\b/i];
-const REPO = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/;
-const REPO_NAME = /GitHub|\brepo/i;
+/** T38: lo que ya no puede salir en la portada. */
+const AGENTS = /\b(Orquestador|Develop|Testing)\b/;
+/** Los h2 de las escenas 2 a 6, en orden. */
+const SCENES = [/^Cada día es una lama\.?$/, /^La racha es velocidad\.?$/, /^Fallar frena, no borra\.?$/, /^También desde Telegram\.?$/, /\bmeta\b/i];
 const THREE_JS = /__THREE__|R3F: /;
 
 const scenes = (page: Page) => page.locator("main section:not(section section)");
 const scene = (page: Page, n: number) => scenes(page).nth(n - 1);
 const marcador = (page: Page) => page.locator("[data-marcador]");
-const repoLink = (page: Page) => scene(page, 6).getByRole("link", { name: REPO_NAME });
+/** La meta, la última escena (la 6 desde T38). */
+const META = 6;
 
 /** Errores de la consola y excepciones sin capturar. */
 function watchErrors(page: Page) {
@@ -163,7 +165,7 @@ async function marcadorAlongScenes(page: Page) {
  */
 async function unreadable(page: Page) {
   const bad: string[] = [];
-  await expect(scenes(page), "7 escenas que leer").toHaveCount(7);
+  await expect(scenes(page), "6 escenas que leer").toHaveCount(6);
   const texts = scenes(page).locator("h1, h2, p");
   const count = await texts.count();
   expect(count, "las escenas tienen texto (h1, h2 o p)").toBeGreaterThanOrEqual(8);
@@ -190,9 +192,9 @@ async function unreadable(page: Page) {
   return bad;
 }
 
-/** La estructura de 7 escenas con lo que fija la cabecera de este archivo. */
+/** La estructura de 6 escenas con lo que fija la cabecera de este archivo. */
 async function expectScenes(page: Page) {
-  await expect(scenes(page), "7 escenas (<section> de primer nivel en <main>)").toHaveCount(7);
+  await expect(scenes(page), "6 escenas (<section> de primer nivel en <main>)").toHaveCount(6);
   const salida = scene(page, 1);
   await expect(salida.getByRole("heading", { level: 1, name: "Inercia", exact: true }), "salida: el h1 «Inercia»").toHaveCount(1);
   await expect(salida.getByText(LEMA, { exact: true }), "salida: el lema").toHaveCount(1);
@@ -224,14 +226,23 @@ async function expectScenes(page: Page) {
   ).toBe(true);
   await expect(telegram.locator('button, input, select, textarea, [tabindex]:not([tabindex="-1"])'), "escena 5: el chat de ejemplo no tiene controles").toHaveCount(0);
 
-  const relay = scene(page, 6);
-  for (const name of AGENTS) await expect(relay.getByText(new RegExp(`\\b${name}\\b`)).first(), `escena 6: «${name}»`).toBeVisible();
-  await expect(repoLink(page).first(), "escena 6: el enlace al repo").toBeVisible();
-  for (const href of await repoLink(page).evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""))) {
-    expect(href, "escena 6: el enlace va al repo de GitHub").toMatch(REPO);
-  }
+  // T38: ni rastro del relevo de agentes ni del repo.
+  const relay = await page.evaluate((source) => {
+    const re = new RegExp(source);
+    const github = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href") ?? "").filter((h) => /github\.com/i.test(h));
+    const words: string[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.parentElement?.closest("script, style, noscript, template")) continue;
+      const text = (n.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (re.test(text)) words.push(text.slice(0, 60));
+    }
+    return { github, words };
+  }, AGENTS.source);
+  expect(relay.github, "T38: enlaces a github.com en la portada").toEqual([]);
+  expect(relay.words, "T38: textos con «Orquestador», «Develop» o «Testing» en la portada").toEqual([]);
 
-  const meta = scene(page, 7);
+  const meta = scene(page, META);
   await expect(meta.getByRole("button", { name: DEMO, exact: true }), "meta: el botón demo otra vez").toHaveCount(1);
   await expect(meta.getByRole("link", { name: CTA, exact: true }), `meta: «${CTA}»`).toHaveAttribute("href", "/registro");
 
@@ -243,8 +254,8 @@ async function expectScenes(page: Page) {
 
 // ---------------------------------------------------------------- Estructura, con y sin JavaScript
 
-anonymous.describe("T34 · las 7 escenas", () => {
-  anonymous("7 <section> en orden: la salida (h1, lema y sus 3 acciones), las escenas 2-7 con su h2, la vista previa en la 3, el chat rotulado en la 5, el relevo con el repo en la 6 y la meta con la demo y «Dale el primer empujón»", async ({ page }) => {
+anonymous.describe("T34 · las escenas (6 desde T38)", () => {
+  anonymous("6 <section> en orden: la salida (h1, lema y sus 3 acciones), las escenas 2-6 con su h2, la vista previa en la 3, el chat rotulado en la 5 y la meta con la demo y «Dale el primer empujón»; ni enlace a github.com ni «Orquestador», «Develop» o «Testing» (T38)", async ({ page }) => {
     await page.goto("/");
     await expectScenes(page);
   });
@@ -376,7 +387,7 @@ anonymous.describe("T34 · 3D en escritorio con WebGL", () => {
     });
     const draws = () => page.evaluate(() => (window as unknown as Record<string, number>).__draws);
     await page.goto("/");
-    await expect(scenes(page), "7 escenas").toHaveCount(7);
+    await expect(scenes(page), "6 escenas").toHaveCount(6);
     expect(await hasWebGL(page), "este navegador no tiene WebGL").toBe(true);
     await expect.poll(async () => (await canvases(page)).length, { message: "aparece el canvas" }).toBeGreaterThan(0);
     await page.waitForTimeout(1000);
@@ -427,7 +438,7 @@ anonymous.describe("T34 · respaldo sin 3D", () => {
     const errors = watchErrors(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-    await expect(scenes(page), "7 escenas").toHaveCount(7);
+    await expect(scenes(page), "6 escenas").toHaveCount(6);
     await page.waitForTimeout(2000);
     expect(await staticArt(page), "la ilustración estática en la primera pantalla").toBeGreaterThan(0);
 
@@ -599,7 +610,7 @@ anonymous.describe("T34 · el marcador", () => {
 
   anonymous("un solo [data-marcador] aria-hidden con cifras en Big Shoulders tabulares, en pantalla en la salida y en la escena 4, que sube al bajar por las escenas 1-4 (nunca baja)", async ({ page }) => {
     await page.goto("/");
-    await expect(scenes(page), "7 escenas").toHaveCount(7);
+    await expect(scenes(page), "6 escenas").toHaveCount(6);
     const m = marcador(page);
     await expect(m, "un solo marcador").toHaveCount(1);
     await expect(m).toBeInViewport();
@@ -634,7 +645,7 @@ anonymous.describe("T34 · calidad", () => {
         .map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
     };
     await page.goto("/");
-    await expect(scenes(page), "7 escenas").toHaveCount(7);
+    await expect(scenes(page), "6 escenas").toHaveCount(6);
     await page.waitForTimeout(1500);
     expect(await serious(), "página entera, arriba").toEqual([]);
     await page.evaluate(() =>
@@ -642,7 +653,7 @@ anonymous.describe("T34 · calidad", () => {
         .filter((s) => !s.parentElement?.closest("section"))
         .forEach((s, i) => s.setAttribute("data-e2e-escena", String(i + 1))),
     );
-    for (let n = 1; n <= 7; n++) {
+    for (let n = 1; n <= META; n++) {
       await scene(page, n).evaluate((s) => s.scrollIntoView({ block: "start" }));
       await page.waitForTimeout(600);
       expect(await serious(`[data-e2e-escena="${n}"]`), `escena ${n}`).toEqual([]);
@@ -653,26 +664,24 @@ anonymous.describe("T34 · calidad", () => {
     expect(await serious(), "página entera con movimiento reducido").toEqual([]);
   });
 
-  anonymous("D-11 · solo con teclado: Tab llega (con foco visible) al demo de la salida, al enlace del repo y al demo de la meta, y Enter en este con 500 anuncia el genérico en la meta", async ({ page }) => {
-    for (const target of [scene(page, 1).getByRole("button", { name: DEMO, exact: true }), repoLink(page).first()]) {
-      await page.goto("/");
-      await expect(scenes(page), "7 escenas").toHaveCount(7);
-      await tabTo(page, target);
-    }
+  anonymous("D-11 · solo con teclado: Tab llega (con foco visible) al demo de la salida y al demo de la meta, y Enter en este con 500 anuncia el genérico en la meta", async ({ page }) => {
+    await page.goto("/");
+    await expect(scenes(page), "6 escenas").toHaveCount(6);
+    await tabTo(page, scene(page, 1).getByRole("button", { name: DEMO, exact: true }));
     await failServerActions(page);
     await page.goto("/");
-    await expect(scenes(page), "7 escenas").toHaveCount(7);
-    await tabTo(page, scene(page, 7).getByRole("button", { name: DEMO, exact: true }));
+    await expect(scenes(page), "6 escenas").toHaveCount(6);
+    await tabTo(page, scene(page, META).getByRole("button", { name: DEMO, exact: true }));
     await page.keyboard.press("Enter");
-    await expect(scene(page, 7).getByRole("alert").filter({ hasText: GENERIC })).toBeVisible();
+    await expect(scene(page, META).getByRole("alert").filter({ hasText: GENERIC })).toBeVisible();
   });
 
-  anonymous("D-12 · a 375×812: sin scroll horizontal en ninguna escena y los dos demos, «Entrar», «Crear cuenta», «Dale el primer empujón» y el enlace del repo ≥ 44×44", async ({ page }) => {
+  anonymous("D-12 · a 375×812: sin scroll horizontal en ninguna escena y los dos demos, «Entrar», «Crear cuenta» y «Dale el primer empujón» ≥ 44×44", async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
-    await expect(scenes(page), "7 escenas").toHaveCount(7);
-    for (let n = 1; n <= 7; n++) {
+    await expect(scenes(page), "6 escenas").toHaveCount(6);
+    for (let n = 1; n <= META; n++) {
       await scene(page, n).evaluate((s) => s.scrollIntoView({ block: "center" }));
       await page.waitForTimeout(300);
       const { scrollWidth, clientWidth } = await page.evaluate(() => ({
@@ -686,9 +695,8 @@ anonymous.describe("T34 · calidad", () => {
       page.getByRole("link", { name: "Entrar", exact: true }),
       page.getByRole("link", { name: "Crear cuenta", exact: true }),
       page.getByRole("link", { name: CTA, exact: true }),
-      repoLink(page).first(),
     ];
-    expect(targets.length, "los dos demos y los 4 enlaces").toBe(6);
+    expect(targets.length, "los dos demos y los 3 enlaces").toBe(5);
     for (const target of targets) {
       await target.scrollIntoViewIfNeeded();
       const box = await target.boundingBox();

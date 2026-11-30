@@ -14,18 +14,16 @@ export function useDemoSignIn() {
   return useActionState(demoAction, null);
 }
 
-// disabled: the page's other action is running (the button is always disabled while its own runs). startLine: the
-// button stands on a painted start line (the landing's starting plate).
-type DemoFormProps = { demo: ReturnType<typeof useDemoSignIn>; disabled?: boolean; className: string; startLine?: boolean };
+// disabled: the page's other action is running (the button is always disabled while its own runs).
+type DemoFormProps = { demo: ReturnType<typeof useDemoSignIn>; disabled?: boolean; className: string };
 
-export function DemoForm({ demo: [state, tryDemo, pending], disabled, className, startLine }: DemoFormProps) {
+export function DemoForm({ demo: [state, tryDemo, pending], disabled, className }: DemoFormProps) {
   return (
     <form action={tryDemo} className="flex flex-col gap-2">
       <button type="submit" disabled={pending || disabled} className={`${buttonBase} w-full ${className}`}>
         {pending && <Spinner />}
         Probar con la cuenta demo
       </button>
-      {startLine && <span aria-hidden="true" data-linea-salida className="-mt-2 h-2.5 border-y-[3px] border-white bg-tinta" />}
       {state && (
         <p role="alert" className="text-sm font-medium text-aviso">
           {state.error}
@@ -35,6 +33,6 @@ export function DemoForm({ demo: [state, tryDemo, pending], disabled, className,
   );
 }
 
-export function DemoButton({ className, startLine }: { className: string; startLine?: boolean }) {
-  return <DemoForm demo={useDemoSignIn()} className={className} startLine={startLine} />;
+export function DemoButton({ className }: { className: string }) {
+  return <DemoForm demo={useDemoSignIn()} className={className} />;
 }

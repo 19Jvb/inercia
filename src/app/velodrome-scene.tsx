@@ -9,6 +9,7 @@ import {
   Color,
   DoubleSide,
   Float32BufferAttribute,
+  type Group,
   type InstancedMesh,
   Matrix4,
   type Mesh,
@@ -26,6 +27,8 @@ import {
   cameraAt,
   followFor,
   frameFor,
+  gapEdges,
+  gapOpen,
   gapPit,
   isGap,
   lowFor,
@@ -92,10 +95,10 @@ function stripGeometry(strips: Strip[]) {
   return geometry;
 }
 
-// One geometry per paint.
-function paintGeometries() {
+// One geometry per paint, the lines over the gap apart (they go with its slats).
+function paintGeometries(gap: boolean) {
   const byColor = new Map<string, Strip[]>();
-  for (const strip of paintedStrips()) byColor.set(strip.color, [...(byColor.get(strip.color) ?? []), strip]);
+  for (const strip of paintedStrips().filter((s) => !s.gap === !gap)) byColor.set(strip.color, [...(byColor.get(strip.color) ?? []), strip]);
   return [...byColor].map(([color, strips]) => ({ color, geometry: stripGeometry(strips) }));
 }
 
@@ -127,44 +130,48 @@ function grainTexture() {
   return texture;
 }
 
-// Each slat as a box laid across the track, along the direction of travel and tilted by the banking. The gap's slats
-// are missing.
+// Each slat as a box laid across the track, along the direction of travel and tilted by the banking, sunk by `drop`
+// (in slat thicknesses). A gap's slat that has fallen through the pit is gone.
 const MISSING = new Matrix4().makeScale(0, 0, 0);
-function slatMatrices() {
-  return Array.from({ length: TRACK.slats }, (_, i) => {
-    if (isGap(i)) return MISSING;
-    const at = (i + 0.5) * slatPitch;
-    const { tx, tz, nx, nz, bank } = trackFrame(at);
-    const along = new Vector3(tx, 0, tz);
-    const up = vector(surfaceNormal(at));
-    const across = new Vector3(nx * Math.cos(bank), Math.sin(bank), nz * Math.cos(bank));
-    const centre = vector(trackPoint(at, TRACK.width / 2)).addScaledVector(up, -SLAT.thickness / 2);
-    return new Matrix4()
-      .makeBasis(along, up, across)
-      .scale(new Vector3(SLAT.length * slatPitch, SLAT.thickness, TRACK.width))
-      .setPosition(centre);
-  });
+const FALL = 1.2;
+function slatMatrix(i: number, drop = 0) {
+  if (drop >= FALL) return MISSING;
+  const at = (i + 0.5) * slatPitch;
+  const { tx, tz, nx, nz, bank } = trackFrame(at);
+  const along = new Vector3(tx, 0, tz);
+  const up = vector(surfaceNormal(at));
+  const across = new Vector3(nx * Math.cos(bank), Math.sin(bank), nz * Math.cos(bank));
+  const centre = vector(trackPoint(at, TRACK.width / 2)).addScaledVector(up, -SLAT.thickness * (0.5 + drop));
+  return new Matrix4()
+    .makeBasis(along, up, across)
+    .scale(new Vector3(SLAT.length * slatPitch, SLAT.thickness, TRACK.width))
+    .setPosition(centre);
 }
+const GAP_SLATS = Array.from({ length: TRACK.slats }, (_, i) => i).filter(isGap);
 
 function Ride({ progress, onReady }: Props) {
   const slats = useRef<InstancedMesh>(null);
   const ball = useRef<Mesh>(null);
   const shadow = useRef<Mesh>(null);
-  const paints = useMemo(() => paintGeometries(), []);
+  const gapPaint = useRef<Group>(null);
+  const hole = useRef<Group>(null);
+  const paints = useMemo(() => paintGeometries(false), []);
+  const gapPaints = useMemo(() => paintGeometries(true), []);
   const pit = useMemo(() => stripGeometry([gapPit()]), []);
+  const edges = useMemo(() => stripGeometry(gapEdges()), []);
   const grain = useMemo(() => grainTexture(), []);
   const box = useMemo(() => new BoxGeometry(1, 1, 1), []);
-  const ride = useRef({ shown: -1, lit: -1, rolled: 0, visible: true, ready: false });
+  const ride = useRef({ shown: -1, lit: -1, open: 0, rolled: 0, visible: true, ready: false });
   const invalidate = useThree((state) => state.invalidate);
   const canvas = useThree((state) => state.gl.domElement);
 
   useLayoutEffect(() => {
     const mesh = slats.current;
     if (!mesh) return;
-    slatMatrices().forEach((matrix, i) => {
-      mesh.setMatrixAt(i, matrix);
+    for (let i = 0; i < TRACK.slats; i++) {
+      mesh.setMatrixAt(i, slatMatrix(i));
       mesh.setColorAt(i, WOOD[i]);
-    });
+    }
     mesh.instanceMatrix.needsUpdate = true;
   }, []);
 
@@ -203,6 +210,16 @@ function Ride({ progress, onReady }: Props) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       state.lit = lit;
     }
+    // The gap: its slats fall into the pit when the ride reaches scene 4, and the lines on them go first.
+    const open = gapOpen(state.shown);
+    if (mesh && open !== state.open) {
+      for (const i of GAP_SLATS) mesh.setMatrixAt(i, slatMatrix(i, open * FALL));
+      mesh.instanceMatrix.needsUpdate = true;
+      state.open = open;
+    }
+    if (gapPaint.current) gapPaint.current.visible = open === 0;
+    // Until then the pit stays hidden: it would show through the seams between the slats.
+    if (hole.current) hole.current.visible = open > 0;
 
     const up = vector(surfaceNormal(at));
     const { tx, tz } = trackFrame(at);
@@ -241,14 +258,26 @@ function Ride({ progress, onReady }: Props) {
       <instancedMesh ref={slats} args={[box, undefined, TRACK.slats]} frustumCulled={false}>
         <meshPhongMaterial map={grain} specular={VARNISH} shininess={24} />
       </instancedMesh>
-      <mesh geometry={pit}>
-        <meshBasicMaterial color={PAINT.tinta} transparent opacity={0.45} depthWrite={false} side={DoubleSide} />
-      </mesh>
+      <group ref={hole} visible={false}>
+        <mesh geometry={pit}>
+          <meshBasicMaterial color={PAINT.tinta} side={DoubleSide} />
+        </mesh>
+        <mesh geometry={edges}>
+          <meshBasicMaterial color={PAINT.veta} side={DoubleSide} />
+        </mesh>
+      </group>
       {paints.map(({ color, geometry }) => (
         <mesh key={color} geometry={geometry}>
           <meshBasicMaterial color={color} side={DoubleSide} {...OVER_WOOD} />
         </mesh>
       ))}
+      <group ref={gapPaint}>
+        {gapPaints.map(({ color, geometry }) => (
+          <mesh key={color} geometry={geometry}>
+            <meshBasicMaterial color={color} side={DoubleSide} {...OVER_WOOD} />
+          </mesh>
+        ))}
+      </group>
       <mesh ref={shadow}>
         <circleGeometry args={[BALL.radius * 1.1, 32]} />
         <meshBasicMaterial color={PAINT.tinta} transparent opacity={0.18} depthWrite={false} {...OVER_WOOD} />

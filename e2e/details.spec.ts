@@ -33,7 +33,8 @@ const CTA = "Dale el primer empujón";
 const EMPTY = "Aún no tienes hábitos. Crea el primero en «Nuevo hábito».";
 const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
 const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Inercia", exact: true });
-// T34: la portada es un recorrido de 7 escenas, cada una un <section> de primer nivel; la meta es la 7.
+// T34: la portada es un recorrido de escenas, cada una un <section> de primer nivel. T38: sin el relevo, son 6 y la meta
+// es la 6.
 const scenes = (page: Page) => page.locator("main section:not(section section)");
 
 // ---------------------------------------------------------------- Landing
@@ -62,17 +63,17 @@ anonymous.describe("T11c · landing", () => {
   });
 
   for (const width of [1280, 375]) {
-    anonymous(`a ${width} px: el CTA final «${CTA}» → /registro va en la meta (escena 7), después de las otras 6 escenas en el DOM y en pantalla; «Entrar» y «Crear cuenta» no se duplican y el botón demo sale solo en la salida y en la meta`, async ({ page }) => {
+    anonymous(`a ${width} px: el CTA final «${CTA}» → /registro va en la meta (escena 6), después de las otras 5 escenas en el DOM y en pantalla; «Entrar» y «Crear cuenta» no se duplican y el botón demo sale solo en la salida y en la meta`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
-      await expect(scenes(page), "7 escenas").toHaveCount(7);
+      await expect(scenes(page), "6 escenas").toHaveCount(6);
       const cta = link(page, CTA);
       await expect(cta, `un solo enlace «${CTA}»`).toHaveCount(1);
-      await expect(scenes(page).nth(6).getByRole("link", { name: CTA, exact: true }), `«${CTA}» en la meta`).toHaveCount(1);
+      await expect(scenes(page).nth(5).getByRole("link", { name: CTA, exact: true }), `«${CTA}» en la meta`).toHaveCount(1);
       await cta.scrollIntoViewIfNeeded();
       await expect(cta).toBeVisible();
       const ctaTop = await cta.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 5; i++) {
         const scene = scenes(page).nth(i);
         const after = await scene.evaluate(
           (el, ctaEl) => (el.compareDocumentPosition(ctaEl as Node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 && !el.contains(ctaEl as Node),
@@ -86,7 +87,7 @@ anonymous.describe("T11c · landing", () => {
       for (const name of ["Entrar", "Crear cuenta"]) await expect(link(page, name), `un solo enlace «${name}»`).toHaveCount(1);
       await expect(button(page, DEMO), "dos botones demo").toHaveCount(2);
       await expect(scenes(page).first().getByRole("button", { name: DEMO, exact: true }), "el demo de la salida").toHaveCount(1);
-      await expect(scenes(page).nth(6).getByRole("button", { name: DEMO, exact: true }), "el demo de la meta").toHaveCount(1);
+      await expect(scenes(page).nth(5).getByRole("button", { name: DEMO, exact: true }), "el demo de la meta").toHaveCount(1);
       await cta.click();
       await expect(page).toHaveURL(/\/registro\/?$/);
     });

@@ -6,7 +6,6 @@ import {
   SLAT,
   TRACK,
   cameraAt,
-  isGap,
   paintedStrips,
   project,
   shade,
@@ -25,7 +24,7 @@ const at = (p: Point) => project(p, camera, FOV, REF_ASPECT, HEIGHT);
 const path = (points: Point[]) => `M${points.map((p) => at(p)).map(({ x, y }) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L")}Z`;
 const far = (p: Point) => -Math.hypot(p.x - camera.eye.x, p.y - camera.eye.y, p.z - camera.eye.z);
 
-// The gap's slats are missing: in their place, the pit in translucent ink.
+// The track at the start is whole: the gap only opens in scene 4, in the 3D.
 const slats = Array.from({ length: TRACK.slats }, (_, i) => {
   const from = (i + (1 - SLAT.length) / 2) * slatPitch;
   const to = from + SLAT.length * slatPitch;
@@ -34,11 +33,8 @@ const slats = Array.from({ length: TRACK.slats }, (_, i) => {
     depth: far(trackPoint(middle, TRACK.width / 2)),
     d: path([trackPoint(from, 0), trackPoint(to, 0), trackPoint(to, TRACK.width), trackPoint(from, TRACK.width)]),
     fill: shade(slatWood(i), surfaceNormal(middle)),
-    gap: isGap(i),
   };
 }).sort((a, b) => a.depth - b.depth);
-const wood = slats.filter((slat) => !slat.gap);
-const gap = slats.filter((slat) => slat.gap);
 
 const strips = paintedStrips().map(({ color, samples, a, b, ground }) => {
   const ts = Array.from({ length: samples + 1 }, (_, i) => i / samples);
@@ -74,16 +70,11 @@ export function VelodromeArt() {
         </pattern>
       </defs>
       {strips.filter((s) => s.ground).map(strip)}
-      <g data-hueco fill={PAINT.tinta} fillOpacity="0.45">
-        {gap.map((slat, i) => (
-          <path key={i} d={slat.d} />
-        ))}
-      </g>
-      {wood.map((slat, i) => (
+      {slats.map((slat, i) => (
         <path key={i} d={slat.d} fill={slat.fill} />
       ))}
       <g fill="url(#veta-pista)">
-        {wood.map((slat, i) => (
+        {slats.map((slat, i) => (
           <path key={i} d={slat.d} />
         ))}
       </g>

@@ -4,41 +4,30 @@ import { BrandGlyph } from "@/app/brand-glyph";
 import { DemoButton } from "@/app/demo-form";
 import { ProductPreview } from "@/app/product-preview";
 import { TelegramPreview } from "@/app/telegram-preview";
-import { buttonBase, focusRing, primaryColors } from "@/app/ui";
+import { buttonBase, primaryColors } from "@/app/ui";
 import { VelodromeArt } from "@/app/velodrome-art";
 import { VelodromeStage } from "@/app/velodrome-stage";
 
 // The description is the root layout's.
 export const metadata: Metadata = { title: { absolute: "Inercia · Lo difícil es empezar. Después, todo empuja." } };
 
-const REPO = "https://github.com/19Jvb/eslabon";
-
-// The relay: each agent's lane, painted with one of the track's lines (not the sprinter's red: that one is today's).
-const lanes = [
-  { name: "Orquestador", text: "Reparte las tareas, arbitra las dudas y hace los commits.", line: "bg-pista-azul" },
-  { name: "Develop", text: "Programa cada tarea con los tests primero.", line: "bg-tinta" },
-  {
-    name: "Testing",
-    text: "Fija las directrices, escribe los tests de aceptación y devuelve los fallos hasta que todo pasa.",
-    line: "bg-stayers",
-  },
-];
-
 // «Probar con la cuenta demo» as the starting plate: in the scoreboard's numerals, tall, on the ink.
 const demoClass = `${primaryColors} min-h-16 px-6 font-display text-2xl tracking-wide`;
 const sceneTitle = "text-5xl leading-[0.9] font-bold text-balance text-tinta sm:text-7xl";
 const sceneText = "mt-4 max-w-md text-lg text-pretty text-secundario";
 const column = "px-5 sm:px-10 lg:px-16";
+// The text that scrolls under the lap board leaves it its own lane on the right: its width, its margin and some air.
+const underBoard = "pr-20 sm:pr-44";
 
-// The landing as a ride in seven scenes. The first four scroll over the velodrome (VelodromeStage), which the scroll
-// pushes; the other three follow the track out to the bot, the team and the finish.
+// The landing as a ride in six scenes. The first four scroll over the velodrome (VelodromeStage), which the scroll
+// pushes; the other two follow the track out to the bot and the finish.
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col">
       <div className="relative">
         <VelodromeStage art={<VelodromeArt />} />
 
-        <section className={`relative flex min-h-svh flex-col pt-24 pb-8 sm:pt-12 sm:pb-12 ${column}`}>
+        <section className={`relative flex min-h-svh flex-col overflow-x-clip pt-24 pb-8 sm:pt-12 sm:pb-12 ${column}`}>
           <h1 className="text-halo flex items-end gap-[0.12em] font-display text-[clamp(5.5rem,min(17vw,24svh),13rem)] leading-[0.78] font-extrabold text-tinta">
             <span className="text-[0.42em]">
               <BrandGlyph />
@@ -53,12 +42,19 @@ export default function Home() {
             frena, pero no borra lo andado.
           </p>
           {/* From lg up the starting plate sits on the start line, just under the home straight: the drawing puts that line
-              15 % of the screen height right of the middle (velodrome.ts, first camera shot). */}
-          <div className="mt-6 flex flex-col gap-3 sm:mt-auto sm:flex-row sm:items-start sm:pt-10 lg:absolute lg:top-[87svh] lg:left-[calc(50%+15svh)] lg:-translate-x-1/2 lg:pt-0">
-            <div className="sm:w-80">
-              <DemoButton className={demoClass} startLine />
+              15 % of the screen height right of the middle (velodrome.ts, first camera shot). The painted line runs behind
+              the lower third of the buttons, which stand on it: from edge to edge of the screen on a phone and a tablet,
+              far past the group on a wide screen. */}
+          <div className="relative mt-6 flex flex-col gap-3 sm:mt-auto sm:flex-row sm:items-start sm:pt-10 lg:absolute lg:top-[87svh] lg:left-[calc(50%+15svh)] lg:w-max lg:-translate-x-1/2 lg:pt-0">
+            <span
+              aria-hidden="true"
+              data-linea-salida
+              className="absolute -inset-x-5 top-[3.25rem] h-3 border-y-[3px] border-white bg-tinta sm:-inset-x-10 sm:top-[5.75rem] lg:-inset-x-48 lg:top-[3.25rem]"
+            />
+            <div className="relative sm:w-80">
+              <DemoButton className={demoClass} />
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:flex">
+            <div className="relative grid grid-cols-2 gap-3 sm:flex">
               <Link href="/login" className={`${buttonBase} min-h-14 border border-tinta bg-white px-6 text-tinta hover:bg-tiza`}>
                 Entrar
               </Link>
@@ -72,7 +68,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className={`relative min-h-svh pt-[16svh] ${column}`}>
+        <section className={`relative min-h-svh pt-[16svh] ${column} ${underBoard} lg:pr-44`}>
           <h2 className={`reveal-wipe text-halo ${sceneTitle}`}>Cada día es una lama.</h2>
           <p className={`text-halo ${sceneText}`}>
             Cada vez que cumples un hábito, marcas su día y pones una lama más en la pista. Es un toque, y si se te
@@ -80,8 +76,8 @@ export default function Home() {
           </p>
         </section>
 
-        <section className={`relative grid min-h-[170svh] content-start gap-10 pt-[16svh] pb-16 lg:min-h-svh lg:grid-cols-[minmax(0,1fr)_auto] ${column}`}>
-          <div className="reveal-rise">
+        <section className={`relative grid min-h-[170svh] content-start gap-10 pt-[16svh] pb-16 lg:min-h-svh lg:grid-cols-[minmax(0,1fr)_auto] ${column} lg:pr-44`}>
+          <div className={`reveal-rise ${underBoard} lg:pr-0`}>
             <h2 className={`text-halo ${sceneTitle}`}>La racha es velocidad.</h2>
             <p className={`text-halo ${sceneText}`}>
               Cuantos más días seguidos, más rueda. Cada hábito lleva su racha actual, su mejor racha, el porcentaje de
@@ -93,7 +89,7 @@ export default function Home() {
           <ProductPreview className="reveal-rise sticky top-28 w-full sm:top-44 max-w-md self-start lg:static lg:mt-4 lg:w-auto" />
         </section>
 
-        <section className={`relative min-h-[150svh] pt-[16svh] ${column}`}>
+        <section className={`relative min-h-[150svh] pt-[16svh] ${column} ${underBoard} lg:pr-44`}>
           <h2 className={`reveal-brake text-halo ${sceneTitle}`}>Fallar frena, no borra.</h2>
           <p className={`text-halo ${sceneText}`}>
             Si un día no llegas, queda un hueco en la pista, pero lo andado sigue ahí: tu mejor racha y tus días
@@ -116,40 +112,6 @@ export default function Home() {
             <TelegramPreview />
           </div>
         </figure>
-      </section>
-
-      <section className={`relative pt-24 pb-16 ${column}`}>
-        <h2 className={sceneTitle}>Hecha por un relevo de agentes.</h2>
-        <p className={sceneText}>
-          Tres agentes se pasan el testigo en cada tarea, y cada revisión queda escrita en el repo, ronda a ronda.
-        </p>
-        <ol className="mt-12 madera">
-          {lanes.map((lane, i) => (
-            <li
-              key={lane.name}
-              className="relative grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-4 border-b border-veta px-4 pt-6 pb-10 last:border-b-0 sm:grid-cols-[4rem_minmax(0,1fr)] sm:px-6"
-            >
-              <span aria-hidden="true" className="flex h-12 items-center justify-center bg-tinta font-display text-3xl font-bold text-tiza sm:h-14">
-                {i + 1}
-              </span>
-              <div>
-                <h3 className="text-3xl font-bold text-tinta sm:text-4xl">{lane.name}</h3>
-                <p className="mt-1 max-w-xl text-pretty text-secundario">{lane.text}</p>
-              </div>
-              <span
-                aria-hidden="true"
-                style={{ left: `${i * 22}%` }}
-                className={`reveal-lane absolute bottom-4 h-1 w-[56%] origin-left ${lane.line}`}
-              />
-            </li>
-          ))}
-        </ol>
-        <a
-          href={REPO}
-          className={`mt-10 inline-flex min-h-11 items-center rounded-[3px] font-semibold text-pista-azul underline decoration-2 underline-offset-4 hover:text-tinta ${focusRing}`}
-        >
-          Ver el repo en GitHub
-        </a>
       </section>
 
       <section className={`relative pb-24 ${column}`}>

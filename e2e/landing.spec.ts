@@ -14,13 +14,14 @@ import {
 
 // T10: la portada pública. Solo un login en todo el archivo (el de la demo con Enter), y solo lee: la demo tiene
 // los datos de ejemplo que verán los evaluadores. El resto de envíos se interceptan y no llegan al servidor.
-// T34: la portada es un recorrido de 7 escenas (<section>); los 3 puntos de T10 pasan a ser las escenas, con sus h2
-// (portada.spec). «Probar con la cuenta demo» sale dos veces: en la salida (escena 1) y en la meta (escena 7).
+// T34: la portada es un recorrido de escenas (<section>); los 3 puntos de T10 pasan a ser las escenas, con sus h2
+// (portada.spec). T38: sin la escena del relevo de agentes, son 6. «Probar con la cuenta demo» sale dos veces: en la
+// salida (escena 1) y en la meta (escena 6).
 
 const DEMO = "Probar con la cuenta demo";
 const LEMA = "Lo difícil es empezar. Después, todo empuja.";
-/** T34: los h2 de las escenas 2 a 7, en orden (la 1, la salida, lleva el h1). */
-const SCENES = [/^Cada día es una lama\.?$/, /^La racha es velocidad\.?$/, /^Fallar frena, no borra\.?$/, /^También desde Telegram\.?$/, /^Hecha por un relevo de agentes\.?$/, /\bmeta\b/i];
+/** T34 (T38: sin el relevo): los h2 de las escenas 2 a 6, en orden (la 1, la salida, lleva el h1). */
+const SCENES = [/^Cada día es una lama\.?$/, /^La racha es velocidad\.?$/, /^Fallar frena, no borra\.?$/, /^También desde Telegram\.?$/, /\bmeta\b/i];
 const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
 const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Inercia", exact: true });
 const scenes = (page: Page) => page.locator("main section:not(section section)");
@@ -47,7 +48,7 @@ withSession("/ es estática: 200 sin sesión, la misma respuesta con la cookie d
 });
 
 anonymous.describe("portada sin sesión", () => {
-  anonymous("contenido: h1 «Inercia», el lema y una explicación de 1 o 2 frases en la salida, y los h2 de las escenas 2 a 7 (T34)", async ({ page }) => {
+  anonymous("contenido: h1 «Inercia», el lema y una explicación de 1 o 2 frases en la salida, y los h2 de las escenas 2 a 6 (T34, T38)", async ({ page }) => {
     await page.goto("/");
     await expect(brand(page)).toBeVisible();
     await expect(page.getByText(LEMA, { exact: true })).toBeVisible();
@@ -104,10 +105,10 @@ anonymous.describe("portada sin sesión", () => {
   });
 
   // D-10 sin gastar logins: el envío se retrasa y responde 500 sin llegar al servidor. T34: los dos botones demo (la
-  // salida, escena 1, y la meta, escena 7), cada uno con su error en su escena.
+  // salida, escena 1, y la meta, escena 6 desde T38), cada uno con su error en su escena.
   for (const [index, where] of [
     [0, "la salida"],
-    [6, "la meta"],
+    [5, "la meta"],
   ] as const) {
     anonymous(`D-10 · doble clic en «Probar con la cuenta demo» de ${where} con 500: un envío, deshabilitado mientras envía, genérico en role=alert en su escena y la portada sigue usable`, async ({ page }) => {
       const sent: string[] = [];

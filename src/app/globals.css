@@ -61,13 +61,13 @@
 }
 
 /*
- * Pine slats, side by side, for the big wood surfaces of the landing (the relay, the Telegram panel and the finish
- * strip): lama with a veta seam between slats and the grain running along them. Drawn in code, nothing downloaded.
- * The lama is what shows most, so the text on top keeps its contrast.
+ * Pine slats, side by side, for the big wood surfaces of the landing (the Telegram panel and the finish strip): slats
+ * of 56 px, lama and veta one after the other as on the track, a 1 px seam between them and two soft streaks of grain
+ * along each. Drawn in code, nothing downloaded. Lama and veta are both light, so the ink text on top keeps its contrast.
  */
 @utility madera {
   background-color: var(--color-lama);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='220'%3E%3Crect x='54' width='2' height='220' fill='%23d6c4a4'/%3E%3Cg fill='none' stroke-width='1'%3E%3Cpath d='M14 0C17 70 11 150 14 220' stroke='%23d6c4a4'/%3E%3Cpath d='M31 0C28 60 34 140 31 220' stroke='%23d6c4a4'/%3E%3Cpath d='M43 0C45 80 40 160 43 220' stroke='%23a69b86' stroke-opacity='.25'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='224'%3E%3Crect x='56' width='56' height='224' fill='%23d6c4a4'/%3E%3Cg fill='none' stroke-width='1' stroke-opacity='.45'%3E%3Cpath d='M17 0C22 60 12 150 18 224' stroke='%23d6c4a4'/%3E%3Cpath d='M37 0C32 70 42 140 36 224' stroke='%23d6c4a4'/%3E%3Cpath d='M73 0C78 80 68 150 74 224' stroke='%23c4b08b'/%3E%3Cpath d='M94 0C89 60 99 160 93 224' stroke='%23c4b08b'/%3E%3C/g%3E%3Crect x='55' width='1' height='224' fill='%23bfae8c'/%3E%3Crect x='111' width='1' height='224' fill='%23bfae8c'/%3E%3C/svg%3E");
 }
 
 /*
@@ -90,8 +90,8 @@
 /*
  * The landing's scenes come in with the scroll (scroll-driven animations), each its own way, all small and all on the
  * same ease-out: the slat of scene 2 is painted in, the text of scene 3 rises, the title of scene 4 comes in leaning
- * forward and straightens up, as a rider braking, the bot's message pops up from its corner, the relay lanes are run one after the other and the ball rolls
- * over the finish line. Only where the browser drives them from the scroll and nothing with reduced motion. No
+ * forward and straightens up, as a rider braking, the bot's message pops up from its corner and the ball rolls over
+ * the finish line. Only where the browser drives them from the scroll and nothing with reduced motion. No
  * opacity: the text is always at full contrast.
  */
 @media (prefers-reduced-motion: no-preference) {
@@ -100,7 +100,6 @@
     .reveal-rise,
     .reveal-brake,
     .reveal-chat,
-    .reveal-lane,
     .reveal-roll {
       animation-timing-function: var(--ease-out);
       animation-fill-mode: both;
@@ -127,21 +126,9 @@
       animation-range: entry 10% cover 40%;
     }
 
-    .reveal-lane {
-      animation-name: reveal-lane;
-    }
-
     .reveal-roll {
       animation-name: reveal-roll;
       animation-range: entry 20% cover 45%;
-    }
-
-    li:nth-child(2) > .reveal-lane {
-      animation-range: entry 30% cover 45%;
-    }
-
-    li:nth-child(3) > .reveal-lane {
-      animation-range: entry 60% cover 55%;
     }
   }
 }
@@ -188,14 +175,5 @@
   }
   to {
     translate: 0 0;
-  }
-}
-
-@keyframes reveal-lane {
-  from {
-    scale: 0 1;
-  }
-  to {
-    scale: 1 1;
   }
 }

@@ -391,7 +391,7 @@
     6. **El rojo de esprínter, solo de hoy:** la calle «Testing» del relevo pasa a stayers. Arbitraje: la franja de pista de la cabecera conserva su línea roja, porque es una marca de pista (la misma familia que la línea pintada de la pista y la franja de meta, que el revisor acepta) y la fija la identidad de T33.
     7. **El color de error en la paleta:** el token `aviso #9E3241` sustituye todos los `red-700`/`red-800` (≥ 4,5:1 sobre blanco y sobre tiza).
     8. **Teja frente al rojo de hoy:** no se toca la paleta que eligió el humano; un filo de tiza de 2 px separa la línea de hoy del relleno.
-- [ ] **T38: Última ronda de diseño y portada sin la escena de los agentes** (pedido por el humano el 2026-11-30, después de ver la portada en local: «haz una ronda más y ya publicamos»; «quitaría de la landing lo de los agentes, no pinta nada ahí, y el enlace al repo»).
+- [x] **T38: Última ronda de diseño y portada sin la escena de los agentes** (pedido por el humano el 2026-11-30, después de ver la portada en local: «haz una ronda más y ya publicamos»; «quitaría de la landing lo de los agentes, no pinta nada ahí, y el enlace al repo»).
   - **Fuera la escena 6** («Hecha por un relevo de agentes», con el enlace al repo): la portada pasa a 6 escenas. El proceso con agentes se queda en el README y en el repo, que es donde lo leen los evaluadores.
   - **El hueco** (puntuación «a medias» del revisor y regresión R1):
     - Pasa a ser un agujero oscuro de la paleta: tinta `#16202E` al 85-100 %, con el canto de las dos lamas cortadas en veta. Sin el gris `#929598`.

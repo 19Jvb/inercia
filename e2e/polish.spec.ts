@@ -59,8 +59,8 @@ function watchGoogleFonts(page: Page) {
 // ---------------------------------------------------------------- Páginas públicas (sin sesión, sin logins)
 
 const brand = (page: Page) => page.getByRole("heading", { level: 1, name: "Inercia", exact: true });
-/** T34: los h2 de las escenas 2 a 7 de la portada (los 3 puntos de T10 pasan a ser escenas). */
-const SCENES = [/^Cada día es una lama\.?$/, /^La racha es velocidad\.?$/, /^Fallar frena, no borra\.?$/, /^También desde Telegram\.?$/, /^Hecha por un relevo de agentes\.?$/, /\bmeta\b/i];
+/** T34: los h2 de las escenas 2 a 6 de la portada (los 3 puntos de T10 pasan a ser escenas; T38 quita la del relevo). */
+const SCENES = [/^Cada día es una lama\.?$/, /^La racha es velocidad\.?$/, /^Fallar frena, no borra\.?$/, /^También desde Telegram\.?$/, /\bmeta\b/i];
 
 anonymous.describe("T11 · páginas públicas", () => {
   // T33: Big Shoulders (títulos, marca y cifras; en next/font se llama «Big Shoulders», con el eje opsz de la versión
@@ -95,7 +95,7 @@ anonymous.describe("T11 · páginas públicas", () => {
 
   // T34: los puntos pasan a ser escenas. Una escena puede tener su fondo (es una banda de la pista a todo el ancho), pero
   // su h2 no va dentro de una tarjeta: se mira del h2 hacia arriba hasta su <section>, sin contarla.
-  anonymous("5 · landing: sin tarjetas (ningún h2 de escena va en una caja con fondo, sombra o borde en los 4 lados dentro de su escena) y los 6 h2 siguen", async ({ page }) => {
+  anonymous("5 · landing: sin tarjetas (ningún h2 de escena va en una caja con fondo, sombra o borde en los 4 lados dentro de su escena) y los 5 h2 siguen", async ({ page }) => {
     await page.goto("/");
     for (const name of SCENES) {
       await expect(page.getByRole("heading", { level: 2, name }), `h2 ${name}`).toHaveCount(1);
