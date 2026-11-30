@@ -371,4 +371,24 @@
   - **Colores de hábito:** los identificadores de la base de datos no cambian; cambian el tono y el nombre visible. Todos llevan texto blanco con contraste ≥ 4,5:1 y comparten luminosidad: red → «Granate» `#9E3241`, orange → «Teja» `#B0442F`, amber → «Mostaza» `#8C6414`, green → «Pino» `#3E7050`, blue → «Azul» `#2E5BA8`, violet → «Índigo» `#5B4A9A`.
   - **Se aplica en todas partes:** la app, la portada, el velódromo 3D y su ilustración (las lamas encendidas con el azul del hábito de ejemplo y distintas de la banda), los iconos y `theme_color` (= la tinta nueva), la selección, el caret y el foco.
   - **Aceptación:** los E2E de identidad con la paleta nueva; axe sin serious ni critical; ningún texto por debajo de 4,5:1 (3:1 en grande); el rojo de esprínter, solo para hoy.
+- [ ] **T37: Remate de la revisión final de diseño (FINISH de *impeccable*).**
+  - **Origen:** el revisor independiente *impeccable-finish-reviewer* devolvió «fix» con 8 correcciones materiales, después de que Testing rehiciera las 54 capturas desde un build nuevo.
+  - **Triaje del Orquestador:**
+    1. **Hueco visible en la escena 4.** Las lamas del hueco (`GAP`) desaparecen o se hunden y quedan en tinta translúcida; la esfera frena encima y el marcador se detiene. Igual en el 3D y en la ilustración: el hueco se tiene que señalar sin leer el texto.
+    2. **Madera de verdad, sin recursos externos.**
+       - Veta y barniz procedurales: textura generada en código para el 3D y un `<pattern>` o filtro SVG para la ilustración.
+       - La misma madera, en bandas de lamas, en las superficies grandes de lama: el relevo, el panel de Telegram y la franja de meta.
+       - El texto encima sigue en ≥ 4,5:1.
+       - No se descargan fotos ni texturas: si se usara un recurso, su procedencia tendría que quedar registrada.
+    3. **El marcador dice la verdad.**
+       - Cuenta **vueltas** («cada escena es una vuelta»), de 0 a 4, con la etiqueta «vuelta»/«vueltas», en vez de unos días que contradicen a la tarjeta de ejemplo.
+       - Con movimiento reducido el valor también se actualiza con el scroll, sin animación.
+    4. **El texto y la tarjeta no chocan con el marcador.**
+       - La placa va por encima de la capa de contenido.
+       - En móvil, la placa es más pequeña y los títulos le dejan sitio; la tarjeta pegajosa de la escena 3 queda por debajo de la placa a cualquier ancho.
+       - En pantallas estrechas, la cámara de la escena 4 no mete la pista bajo el párrafo.
+    5. **La acción principal como placa de salida:** «Probar con la cuenta demo» como placa en Big Shoulders, más alta, sobre una línea de salida pintada (también a 390 px).
+    6. **El rojo de esprínter, solo de hoy:** la calle «Testing» del relevo pasa a stayers. Arbitraje: la franja de pista de la cabecera conserva su línea roja, porque es una marca de pista (la misma familia que la línea pintada de la pista y la franja de meta, que el revisor acepta) y la fija la identidad de T33.
+    7. **El color de error en la paleta:** el token `aviso #9E3241` sustituye todos los `red-700`/`red-800` (≥ 4,5:1 sobre blanco y sobre tiza).
+    8. **Teja frente al rojo de hoy:** no se toca la paleta que eligió el humano; un filo de tiza de 2 px separa la línea de hoy del relleno.
 - [ ] **T35: Infraestructura con el nombre nuevo:** repo `19Jvb/inercia` (GitHub redirige el viejo), dominio de Vercel con el nombre nuevo, `site_url` y URLs de Supabase, bot nuevo de Telegram (el humano lo crea con @BotFather), despliegue, E2E contra producción, capturas nuevas y limpieza de la demo (T15a otra vez).
