@@ -1,64 +1,65 @@
 import { z } from "zod";
 import { GENERIC_ERROR } from "@/lib/auth";
 
-// The only palette: ids match the DB check constraint, labels are what the user sees. A habit's color runs
-// along its track: swatch and done heatmap cells in 600 (3:1 or more on white); the fill of a marked day, the link
-// between two of them and the current streak in 700 (4.5:1 or more on white). Tailwind only generates classes written
-// out in full, hence the repetition.
+// The only palette: ids match the DB check constraint, labels are what the user sees. Each color is one tone
+// (globals.css, --color-habit-<id>), all of the same lightness: white text on it reaches 4.5:1 and it reads at 3:1 or
+// more on white and on the tiza ground. It runs along the habit's track: the swatch, the done heatmap cells, the fill
+// of a marked day, the link between two of them and the current streak. Tailwind only generates classes written out
+// in full, hence the repetition.
 export const HABIT_COLORS = {
   red: {
-    label: "Rojo",
-    swatch: "bg-red-600",
-    done: "border-red-600 bg-red-600",
-    streak: "text-red-700",
-    link: "bg-red-700",
+    label: "Granate",
+    swatch: "bg-habit-red",
+    done: "border-habit-red bg-habit-red",
+    streak: "text-habit-red",
+    link: "bg-habit-red",
   },
   orange: {
-    label: "Naranja",
-    swatch: "bg-orange-600",
-    done: "border-orange-600 bg-orange-600",
-    streak: "text-orange-700",
-    link: "bg-orange-700",
+    label: "Teja",
+    swatch: "bg-habit-orange",
+    done: "border-habit-orange bg-habit-orange",
+    streak: "text-habit-orange",
+    link: "bg-habit-orange",
   },
   amber: {
-    label: "Ámbar",
-    swatch: "bg-amber-600",
-    done: "border-amber-600 bg-amber-600",
-    streak: "text-amber-700",
-    link: "bg-amber-700",
+    label: "Mostaza",
+    swatch: "bg-habit-amber",
+    done: "border-habit-amber bg-habit-amber",
+    streak: "text-habit-amber",
+    link: "bg-habit-amber",
   },
   green: {
-    label: "Verde",
-    swatch: "bg-green-600",
-    done: "border-green-600 bg-green-600",
-    streak: "text-green-700",
-    link: "bg-green-700",
+    label: "Pino",
+    swatch: "bg-habit-green",
+    done: "border-habit-green bg-habit-green",
+    streak: "text-habit-green",
+    link: "bg-habit-green",
   },
   blue: {
     label: "Azul",
-    swatch: "bg-blue-600",
-    done: "border-blue-600 bg-blue-600",
-    streak: "text-blue-700",
-    link: "bg-blue-700",
+    swatch: "bg-habit-blue",
+    done: "border-habit-blue bg-habit-blue",
+    streak: "text-habit-blue",
+    link: "bg-habit-blue",
   },
   violet: {
-    label: "Violeta",
-    swatch: "bg-violet-600",
-    done: "border-violet-600 bg-violet-600",
-    streak: "text-violet-700",
-    link: "bg-violet-700",
+    label: "Índigo",
+    swatch: "bg-habit-violet",
+    done: "border-habit-violet bg-habit-violet",
+    streak: "text-habit-violet",
+    link: "bg-habit-violet",
   },
 } as const;
 
 type HabitColor = keyof typeof HABIT_COLORS;
 export const COLOR_IDS = Object.keys(HABIT_COLORS) as [HabitColor, ...HabitColor[]];
 
-// The DB only accepts palette ids; neutral is for anything else, so a bad row still renders.
+// The DB only accepts palette ids; the secondary grey is for anything else, so a bad row still renders.
 const UNKNOWN_COLOR = {
-  swatch: "bg-neutral-500",
-  done: "border-neutral-600 bg-neutral-600",
-  streak: "text-neutral-700",
-  link: "bg-neutral-700",
+  swatch: "bg-secundario",
+  done: "border-secundario bg-secundario",
+  streak: "text-secundario",
+  link: "bg-secundario",
 };
 
 export function habitColor(color: string): typeof UNKNOWN_COLOR {

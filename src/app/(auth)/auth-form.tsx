@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { DemoForm, useDemoSignIn } from "@/app/demo-form";
 import { Spinner } from "@/app/spinner";
-import { buttonBase, inputClass } from "@/app/ui";
+import { buttonBase, inputClass, primaryColors } from "@/app/ui";
 import { GENERIC_ERROR } from "@/lib/auth";
 import { withFallback } from "@/lib/with-fallback";
 import { signIn, signUp } from "./actions";
@@ -55,7 +55,7 @@ export function AuthForm({ mode }: { mode: "login" | "registro" }) {
             className={inputClass}
           />
           {mode === "registro" && (
-            <p id="password-hint" className="text-sm text-tinta/70">
+            <p id="password-hint" className="text-sm text-secundario">
               Al menos 8 caracteres.
             </p>
           )}
@@ -65,13 +65,13 @@ export function AuthForm({ mode }: { mode: "login" | "registro" }) {
             {state.error}
           </p>
         )}
-        <button type="submit" disabled={submitting || demoPending} className={`${buttonBase} w-full bg-pista-azul text-white hover:bg-tinta`}>
+        <button type="submit" disabled={submitting || demoPending} className={`${buttonBase} w-full ${primaryColors}`}>
           {submitting && <Spinner />}
           {mode === "login" ? "Entrar" : "Crear cuenta"}
         </button>
       </form>
 
-      <div aria-hidden="true" className="flex items-center gap-3 text-sm text-tinta/70">
+      <div aria-hidden="true" className="flex items-center gap-3 text-sm text-secundario">
         <span className="h-px flex-1 bg-tinta/15" />o<span className="h-px flex-1 bg-tinta/15" />
       </div>
 

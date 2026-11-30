@@ -17,7 +17,7 @@ export function SignOutForm() {
       <button
         type="submit"
         disabled={pending}
-        className={`${buttonBase} ${inkFocusRing} border border-white/50 text-sm whitespace-nowrap text-white hover:bg-white hover:text-tinta`}
+        className={`${buttonBase} ${inkFocusRing} border border-tiza/50 text-sm whitespace-nowrap text-tiza hover:bg-tiza hover:text-tinta`}
       >
         {pending && <Spinner />}
         Cerrar sesión

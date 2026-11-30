@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { BRAND_COLOR, BRAND_DESCRIPTION } from "@/app/brand-glyph";
+import { PAINT } from "@/lib/velodrome";
 
 // Enough to install the app; no service worker, so nothing private is cached offline.
 export default function manifest(): MetadataRoute.Manifest {
@@ -10,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "es",
     start_url: "/app",
     display: "standalone",
-    background_color: "#F7F3EA",
+    background_color: PAINT.tiza,
     theme_color: BRAND_COLOR,
     icons: [
       { src: "/icons/192.png", sizes: "192x192", type: "image/png" },

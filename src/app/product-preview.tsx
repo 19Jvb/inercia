@@ -27,7 +27,7 @@ const MARKED = WEEKS.flatMap((week, w) =>
   [...week].flatMap((day, d) => (day === "1" ? [addDays(TODAY, (w - WEEKS.length + 1) * 7 + d - 6)] : [])),
 );
 const COLOR = "blue";
-const { swatch } = habitColor(COLOR);
+const { swatch, link } = habitColor(COLOR);
 const NAME = "Leer 20 minutos";
 
 // The same sample habit for the Telegram chat of the landing.
@@ -49,9 +49,9 @@ export function ProductPreview({ className = "" }: { className?: string }) {
               const done = THIS_WEEK[i] === "1";
               const today = i === DAYS.length - 1;
               const linked = done && THIS_WEEK[i - 1] === "1";
-              // As the day buttons: marked in the habit's 700, the rest pine slats (drawn behind, so the day itself
+              // As the day buttons: marked in the habit's tone, the rest pine slats (drawn behind, so the day itself
               // only carries a colour when it is marked) and today with its sprinter line.
-              const look = done ? "bg-blue-700 text-white" : "text-tinta/80 before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-lama";
+              const look = done ? `${link} text-white` : "text-tinta/80 before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-lama";
               return (
                 <Fragment key={label}>
                   {i > 0 && <StretchLink linked={linked} color={COLOR} />}

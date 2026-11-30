@@ -164,17 +164,19 @@ export function project(point: Point, { eye, target }: Camera, fov: number, aspe
   return { x: ((dot(d, right) / (depth * aspect) + 1) / 2) * width, y: ((1 - dot(d, up) / depth) / 2) * height };
 }
 
-// The closed palette of the identity (globals.css), for the drawing and the scene. The slats are pine (lama and veta,
-// one and the other, like planks); a lit slat is a marked day, in the sample habit's blue at a light value, so the
-// lit track never merges with the blue band and the stayers' line.
+// The closed palette of the identity (globals.css), for the drawing, the scene and the brand's icons. The slats are
+// pine (lama and veta, one and the other, like planks); a lit slat is a marked day, in the sample habit's blue (the
+// band's) lightened with 30 % tiza: in the band's own tone the lit track would merge with it, and any lighter it
+// would swallow the stayers' line.
 export const PAINT = {
-  tiza: "#f7f3ea",
-  lama: "#e6cfa4",
-  veta: "#d9bc8a",
-  azul: "#1d4ed8",
-  tinta: "#111111",
-  esprinter: "#d62828",
-  marcada: "#8ec5ff",
+  tiza: "#f7f4ee",
+  lama: "#e8dcc6",
+  veta: "#d6c4a4",
+  azul: "#2e5ba8",
+  stayers: "#8fa7cf",
+  tinta: "#16202e",
+  esprinter: "#c2452e",
+  marcada: "#6a89bd",
 };
 export const slatWood = (slat: number) => (slat % 2 ? PAINT.veta : PAINT.lama);
 
@@ -251,7 +253,7 @@ export function paintedStrips(): Strip[] {
     { color: PAINT.azul, samples: 180, a: (t) => apron(t * trackLength, -0.5), b: (t) => apron(t * trackLength, 0), ground: true },
     lap(0.05, 0.085, PAINT.tinta),
     lap(0.27, 0.305, PAINT.esprinter),
-    lap(0.86, 0.895, PAINT.azul),
+    lap(0.86, 0.895, PAINT.stayers),
     {
       color: PAINT.tinta,
       samples: 180,

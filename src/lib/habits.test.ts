@@ -7,20 +7,20 @@ const firstMessage = (result: { error?: { issues: { message: string }[] } }) => 
 describe("palette", () => {
   it("lists the six colors in order, with the ids the DB accepts and Spanish labels", () => {
     expect(COLOR_IDS).toEqual(["red", "orange", "amber", "green", "blue", "violet"]);
-    expect(COLOR_IDS.map((id) => HABIT_COLORS[id].label)).toEqual(["Rojo", "Naranja", "Ámbar", "Verde", "Azul", "Violeta"]);
+    expect(COLOR_IDS.map((id) => HABIT_COLORS[id].label)).toEqual(["Granate", "Teja", "Mostaza", "Pino", "Azul", "Índigo"]);
   });
 
-  it("maps each color to its classes and an unknown one to a neutral palette", () => {
+  it("maps each color to its classes and an unknown one to the secondary grey", () => {
     expect(habitColor("red")).toBe(HABIT_COLORS.red);
-    expect(habitColor("blue").done).toBe("border-blue-600 bg-blue-600");
-    expect(habitColor("pink").swatch).toBe("bg-neutral-500");
-    expect(habitColor("toString").swatch).toBe("bg-neutral-500");
+    expect(habitColor("blue").done).toBe("border-habit-blue bg-habit-blue");
+    expect(habitColor("pink").swatch).toBe("bg-secundario");
+    expect(habitColor("toString").swatch).toBe("bg-secundario");
   });
 
-  it("writes every class literally, in the color it belongs to (Tailwind only sees full class names)", () => {
+  it("writes every class literally, in the one tone of its color (Tailwind only sees full class names)", () => {
     for (const id of COLOR_IDS) {
       const { swatch, done, streak, link } = HABIT_COLORS[id];
-      for (const cls of `${swatch} ${done} ${streak} ${link}`.split(" ")) expect(cls).toContain(`-${id}-`);
+      for (const cls of `${swatch} ${done} ${streak} ${link}`.split(" ")) expect(cls).toMatch(new RegExp(`^(bg|border|text)-habit-${id}$`));
     }
   });
 });

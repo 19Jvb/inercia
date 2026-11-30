@@ -6,17 +6,28 @@
 }
 
 /*
- * The velodrome, a closed palette with no gradients: the off-white ground, the pine slats (and their grain), the blue
- * band, the black measuring line (text and the scoreboard plates) and the red sprinter line, kept for today only.
+ * The velodrome, a closed palette with no gradients («Azul noche»): the off-white ground, the pine slats (and their
+ * grain), the night-blue ink (text, the header and scoreboard plates and the main button, with tiza text on it), the
+ * blue band, the light blue stayers' line and the red sprinter line, kept for today only. Secondary text is a grey of
+ * the ink, and a light one on it. Each habit colour is one tone of the same lightness that carries white text.
  * A strong ease-out for every motion (Tailwind's `ease-out` reads it): fast start, soft landing.
  */
 @theme {
-  --color-tiza: #f7f3ea;
-  --color-lama: #e6cfa4;
-  --color-veta: #d9bc8a;
-  --color-pista-azul: #1d4ed8;
-  --color-tinta: #111111;
-  --color-esprinter: #d62828;
+  --color-tiza: #f7f4ee;
+  --color-lama: #e8dcc6;
+  --color-veta: #d6c4a4;
+  --color-pista-azul: #2e5ba8;
+  --color-stayers: #8fa7cf;
+  --color-tinta: #16202e;
+  --color-esprinter: #c2452e;
+  --color-secundario: #4f5866;
+  --color-sobre-tinta: #c9d2de;
+  --color-habit-red: #9e3241;
+  --color-habit-orange: #b0442f;
+  --color-habit-amber: #8c6414;
+  --color-habit-green: #3e7050;
+  --color-habit-blue: var(--color-pista-azul);
+  --color-habit-violet: #5b4a9a;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 

@@ -116,7 +116,7 @@ test.describe("T11d · la cadena como banda continua (/app)", () => {
   const MARKS = [-6, -5, -3, -1, 0];
 
   for (const width of [1280, 375]) {
-    test(`a ${width} px: entre dos días contiguos marcados, un conector [data-link] de alto ≥ 80 % del botón que toca los dos y con su mismo relleno (el 700 del hábito); las esquinas interiores a 0 y las exteriores como las de un día suelto; sin unir, todo como antes`, async ({ page, api }) => {
+    test(`a ${width} px: entre dos días contiguos marcados, un conector [data-link] de alto ≥ 80 % del botón que toca los dos y con su mismo relleno (el tono del hábito); las esquinas interiores a 0 y las exteriores como las de un día suelto; sin unir, todo como antes`, async ({ page, api }) => {
       await page.setViewportSize({ width, height: 900 });
       const { name, today } = await seedAndOpen(page, api, MARKS);
       await expect.poll(() => problems(page, name, today, MARKS), { message: "la cadena (vacío = bien)" }).toEqual([]);

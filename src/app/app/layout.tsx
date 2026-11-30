@@ -11,7 +11,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col">
       <SiteHeader>
-        <Suspense fallback={<span className="text-sm text-white/80">Cargando…</span>}>
+        <Suspense fallback={<span className="text-sm text-sobre-tinta">Cargando…</span>}>
           <Account />
         </Suspense>
       </SiteHeader>
@@ -33,7 +33,7 @@ async function Account() {
 
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <span className="truncate text-sm text-white/80">{user.email}</span>
+      <span className="truncate text-sm text-sobre-tinta">{user.email}</span>
       <SignOutForm />
     </div>
   );

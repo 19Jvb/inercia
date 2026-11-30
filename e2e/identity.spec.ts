@@ -5,7 +5,9 @@ import {
   EASE_OUT,
   GENERIC,
   MADRID,
+  COLORS,
   PALETTE,
+  STAYERS,
   TRANSFORM,
   announced,
   backdrop,
@@ -19,7 +21,6 @@ import {
   expectNoSeriousA11yViolations,
   failServerActions,
   firstFamily,
-  hue,
   inHue,
   item,
   mark,
@@ -89,12 +90,14 @@ const inks = (target: Locator) =>
 
 // ---------------------------------------------------------------- Carcasa
 
-type Kind = "tinta" | "azul" | "roja" | "tiza" | "otro";
+// T36: cada línea de la franja, con su color exacto (±10 por canal): pista-azul #2E5BA8, tinta #16202E, azul de stayers
+// #8FA7CF y esprínter #C2452E.
+type Kind = "tinta" | "azul" | "stayers" | "roja" | "tiza" | "otro";
 const kindOf = (px: RGB): Kind => {
   if (near(px, PALETTE.tinta, 10)) return "tinta";
-  if (near(px, PALETTE.esprinter, 14)) return "roja";
-  const h = hue(px);
-  if (near(px, PALETTE.azul, 24) || (h >= 200 && h <= 245 && Math.max(...px) - Math.min(...px) > 60)) return "azul";
+  if (near(px, PALETTE.esprinter, 10)) return "roja";
+  if (near(px, PALETTE.azul, 10)) return "azul";
+  if (near(px, STAYERS, 10)) return "stayers";
   if (near(px, PALETTE.tiza, 4)) return "tiza";
   return "otro";
 };
@@ -132,12 +135,12 @@ async function expectShell(page: Page, where: string) {
   const main = page.getByRole("main").first();
   await expect(main, `${where}: <main>`).toBeVisible();
   const ground = await paint(page, await backdrop(main));
-  expect(near(ground, PALETTE.tiza, 3), `${where}: el fondo detrás de <main> es tiza #F7F3EA (es ${ground})`).toBe(true);
+  expect(near(ground, PALETTE.tiza, 3), `${where}: el fondo detrás de <main> es tiza #F7F4EE (es ${ground})`).toBe(true);
 
   await expect(banner(page), `${where}: una sola cabecera (role=banner)`).toHaveCount(1);
   const plate = banner(page);
   const fill = await paint(page, await backdrop(plate));
-  expect(near(fill, PALETTE.tinta, 3), `${where}: la cabecera es una placa en tinta #111111 (es ${fill})`).toBe(true);
+  expect(near(fill, PALETTE.tinta, 3), `${where}: la cabecera es una placa en tinta #16202E (es ${fill})`).toBe(true);
 
   const brand = plate.getByText("Inercia", { exact: true }).first();
   await expect(brand, `${where}: la marca «Inercia» en la cabecera`).toBeVisible();
@@ -156,7 +159,7 @@ async function expectShell(page: Page, where: string) {
 
   for (const dx of [3, -4]) {
     const { x, lines } = await trackLines(page, plate, dx);
-    expect(lines.map((l) => l.kind), `${where}: bajo la placa, azul, negra, azul de stayers y roja (columna a ${dx} px: ${JSON.stringify(lines)})`).toEqual(["azul", "tinta", "azul", "roja"]);
+    expect(lines.map((l) => l.kind), `${where}: bajo la placa, pista-azul #2E5BA8, tinta, stayers #8FA7CF y esprínter #C2452E (columna a ${dx} px: ${JSON.stringify(lines)})`).toEqual(["azul", "tinta", "stayers", "roja"]);
     for (const l of lines) expect(l.px >= 2 && l.px <= 4, `${where}: la línea ${l.kind} mide ${l.px} px (de 2 a 4)`).toBe(true);
     // Decorativa: lo que hay en la línea roja es aria-hidden, no tiene texto o es un pseudo-elemento de la cabecera.
     const red = lines[3];
@@ -180,7 +183,7 @@ anonymous.describe("T33 · carcasa sin sesión", () => {
     ["/registro", 200],
     ["/no-existe", 404],
   ] as const) {
-    anonymous(`${path}: fondo tiza, cabecera en tinta con «Inercia» en blanco y el glifo, la franja de líneas de pista (azul, negra, azul, roja; 2-4 px) y axe sin serious ni critical`, async ({ page }) => {
+    anonymous(`${path}: fondo tiza, cabecera en tinta con «Inercia» en blanco y el glifo, la franja de líneas de pista (#2E5BA8, tinta, #8FA7CF, #C2452E; 2-4 px) y axe sin serious ni critical`, async ({ page }) => {
       const response = await page.goto(path);
       expect(response?.status(), `${path}: estado HTTP`).toBe(status);
       await expectShell(page, path);
@@ -276,7 +279,7 @@ test.describe("T33 · el tramo de impulso", () => {
   });
 
   for (const width of [1280, 375]) {
-    test(`a ${width} px, en la tarjeta: «Hoy» lleva la línea de esprínter (#D62828) debajo, marcado o no, y ningún otro día; los días sin marcar son lamas (#E6CFA4) de esquinas cortas (radio de 1 a 4 px)`, async ({ page, api }) => {
+    test(`a ${width} px, en la tarjeta: «Hoy» lleva la línea de esprínter (#C2452E) debajo, marcado o no, y ningún otro día; los días sin marcar son lamas (#E8DCC6) de esquinas cortas (radio de 1 a 4 px)`, async ({ page, api }) => {
       await page.setViewportSize({ width, height: 900 });
       // Hábito 0: hoy y hoy−2 marcados. Hábito 1: solo hoy−2. Ayer y hoy−4 quedan sin marcar y sueltos.
       const { names, today } = await seedAndOpen(page, api, [0, -2], [-2]);
@@ -331,14 +334,14 @@ test.describe("T33 · el tramo de impulso", () => {
 
   /** Lo que dentro de <main> usa el rojo de esprínter y no es la línea de hoy (vacío = bien). */
   const redOutsideToday = (page: Page, today: string) =>
-    page.evaluate((today) => {
+    page.evaluate(({ today, red }) => {
       const ctx = document.createElement("canvas").getContext("2d")!;
       const isRed = (color: string) => {
         ctx.clearRect(0, 0, 1, 1);
         ctx.fillStyle = color;
         ctx.fillRect(0, 0, 1, 1);
         const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-        return a > 0 && Math.abs(r - 214) <= 3 && Math.abs(g - 40) <= 3 && Math.abs(b - 40) <= 3;
+        return a > 0 && Math.abs(r - red[0]) <= 3 && Math.abs(g - red[1]) <= 3 && Math.abs(b - red[2]) <= 3;
       };
       const todays = [...document.querySelectorAll(`button[data-day="${today}"], [data-today="true"]`)];
       const boxes = todays.map((el) => el.getBoundingClientRect());
@@ -369,9 +372,9 @@ test.describe("T33 · el tramo de impulso", () => {
         }
       }
       return out;
-    }, today);
+    }, { today, red: PALETTE.esprinter });
 
-  test("el rojo de esprínter (#D62828) es solo de hoy: nada más en <main> lo usa, tampoco el mensaje de error", async ({ page, api }) => {
+  test("el rojo de esprínter (#C2452E) es solo de hoy: nada más en <main> lo usa, tampoco el mensaje de error", async ({ page, api }) => {
     const { names, today } = await seedAndOpen(page, api, [0, -1], []);
     expect(await redOutsideToday(page, today), "en reposo").toEqual([]);
     await failServerActions(page);
@@ -544,8 +547,8 @@ test.describe("T33 · el glifo nuevo de Inercia", () => {
     expect(glyph.rotatedRects, `sin rect girados (los eslabones del glifo viejo): ${glyph.drawing.join(" | ")}`).toBe(0);
     expect(glyph.spheres, "una esfera (circle o ellipse)").toBeGreaterThan(0);
     expect(glyph.drawing.length - glyph.spheres, `líneas de pista (al menos tres formas más): ${glyph.drawing.join(" | ")}`).toBeGreaterThanOrEqual(3);
-    expect(glyph.colors.some((c) => near(c as RGB, PALETTE.azul, 6)), `una línea azul #1D4ED8 (colores: ${JSON.stringify(glyph.colors)})`).toBe(true);
-    expect(glyph.colors.some((c) => near(c as RGB, PALETTE.esprinter, 6)), `una línea roja #D62828 (colores: ${JSON.stringify(glyph.colors)})`).toBe(true);
+    expect(glyph.colors.some((c) => near(c as RGB, PALETTE.azul, 6)), `una línea pista-azul #2E5BA8 (colores: ${JSON.stringify(glyph.colors)})`).toBe(true);
+    expect(glyph.colors.some((c) => near(c as RGB, PALETTE.esprinter, 6)), `una línea de esprínter #C2452E (colores: ${JSON.stringify(glyph.colors)})`).toBe(true);
     expect(glyph.icon!.drawing, "/icon.svg no es el dibujo de los dos eslabones").not.toEqual(OLD_DRAWING);
     expect(glyph.icon!.rotatedRects, "/icon.svg sin los rect girados del glifo viejo").toBe(0);
     expect(glyph.icon!.drawing, "/icon.svg es el mismo dibujo que el glifo de la cabecera (formas y geometría)").toEqual(glyph.drawing);
@@ -564,12 +567,12 @@ anonymous.describe("T33 · el glifo y los iconos sin sesión", () => {
     expect(glyph.spheres, "una esfera").toBeGreaterThan(0);
   });
 
-  anonymous("theme_color del manifest y <meta name=theme-color> en #111111; los iconos PNG (192, 512, maskable y apple-touch) llevan el glifo nuevo sobre tinta: esquina #111111, azul y rojo de pista, y en el maskable todo el dibujo dentro del área segura (círculo del 80 %)", async ({ page, request, baseURL }) => {
+  anonymous("theme_color del manifest y <meta name=theme-color> en la tinta #16202E; los iconos PNG (192, 512, maskable y apple-touch) llevan el glifo nuevo sobre tinta: esquina #16202E, pista-azul #2E5BA8 y esprínter #C2452E, y en el maskable todo el dibujo dentro del área segura (círculo del 80 %)", async ({ page, request, baseURL }) => {
     const manifest = (await (await request.get("/manifest.webmanifest")).json()) as { theme_color?: string; icons?: { src: string; purpose?: string }[] };
-    expect(String(manifest.theme_color).toLowerCase(), "theme_color del manifest").toBe("#111111");
+    expect(String(manifest.theme_color).toLowerCase(), "theme_color del manifest").toBe("#16202e");
     await page.goto("/login");
     const themes = await page.locator('meta[name="theme-color"]').evaluateAll((ms) => ms.map((m) => (m as HTMLMetaElement).content.toLowerCase()));
-    expect(themes, "<meta name=theme-color>").toContain("#111111");
+    expect(themes, "<meta name=theme-color>").toContain("#16202e");
     const apple = await page
       .locator('link[rel~="apple-touch-icon"]')
       .evaluateAll((ls) => ls.map((l) => new URL((l as HTMLLinkElement).href).pathname + new URL((l as HTMLLinkElement).href).search));
@@ -812,5 +815,166 @@ test.describe("T33 · movimiento", () => {
       await check(label, target);
     }
     await expect(page.getByRole("button", { name: /, hoy$/ }), "soltar fuera no marca el día").toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+// ---------------------------------------------------------------- T36 · la paleta «Azul noche»
+// Lo que fija Testing: el botón principal de cada pantalla (/login «Entrar», /registro «Crear cuenta», /app «Crear» y, en
+// la portada, la placa de salida «Probar con la cuenta demo») se ve en tinta #16202E (el color que más se ve dentro de
+// su caja, ±4) con el texto en tiza #F7F4EE (±4). El contraste de todo texto visible se mide contra el color que más se ve
+// en su caja de texto en una captura (lo que se ve, lo pinte quien lo pinte: el propio elemento, un ::before, un hijo o la
+// ilustración): ≥ 4,5:1, o ≥ 3:1 en texto grande (≥ 24 px, o ≥ 18,66 px en negrita). Los controles deshabilitados no
+// cuentan (WCAG 1.4.3); los placeholders, sí. La portada se mide con movimiento reducido (la ilustración estática, sin
+// canvas): el canvas se revisa con capturas en el modo 2.
+
+type TextBox = { left: number; right: number; top: number; bottom: number };
+
+/** El texto visible de la página que no llega a su contraste (vacío = bien). */
+async function lowContrast(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const texts = await page.evaluate(() => {
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    const alpha = (c: string) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "rgba(0, 0, 0, 0)";
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      return ctx.getImageData(0, 0, 1, 1).data[3];
+    };
+    const opacity = (el: Element) => {
+      let o = 1;
+      for (let x: Element | null = el; x; x = x.parentElement) o *= parseFloat(getComputedStyle(x).opacity);
+      return o;
+    };
+    const big = (s: CSSStyleDeclaration) => parseFloat(s.fontSize) >= 24 || (parseInt(s.fontWeight, 10) >= 700 && parseFloat(s.fontSize) >= 18.66);
+    const box = (r: DOMRect) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+    const out: { text: string; color: string; op: number; large: boolean; box: { left: number; right: number; top: number; bottom: number } }[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = (n.textContent ?? "").trim();
+      const el = n.parentElement!;
+      if (!text || el.closest("script, style, noscript, template, select, nextjs-portal") || el.closest(":disabled")) continue;
+      const s = getComputedStyle(el);
+      if (s.visibility !== "visible" || alpha(s.color) === 0) continue;
+      const own = el.getBoundingClientRect();
+      if (own.width <= 1 || own.height <= 1) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1) continue;
+      const op = opacity(el);
+      if (op === 0) continue;
+      out.push({ text: text.slice(0, 40), color: s.color, op, large: big(s), box: box(r) });
+    }
+    for (const input of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[placeholder], textarea[placeholder]")) {
+      if (input.value || !input.placeholder.trim() || input.disabled) continue;
+      const r = input.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1) continue;
+      const s = getComputedStyle(input, "::placeholder");
+      out.push({ text: `placeholder «${input.placeholder}»`, color: s.color, op: opacity(input), large: big(s), box: box(r) });
+    }
+    return out;
+  });
+  expect(texts.length, "hay texto que medir").toBeGreaterThan(0);
+  const fills = await seenFills(page, texts.map((t) => t.box), 1);
+  const bad: string[] = [];
+  for (const [i, t] of texts.entries()) {
+    let bg = fills[i];
+    let fg = await paint(page, [`rgb(${bg.join(",")})`, t.color]);
+    if (near(fg, bg, 12)) {
+      // Una cifra grande puede ocupar casi toda su caja: se mira con 6 px de margen alrededor.
+      const b: TextBox = { left: t.box.left - 6, right: t.box.right + 6, top: t.box.top - 6, bottom: t.box.bottom + 6 };
+      [bg] = await seenFills(page, [b], 0);
+      fg = await paint(page, [`rgb(${bg.join(",")})`, t.color]);
+    }
+    fg = fg.map((v, k) => Math.round(bg[k] + (v - bg[k]) * t.op)) as RGB;
+    const min = t.large ? 3 : 4.5;
+    const ratio = contrast(fg, bg);
+    if (ratio < min) bad.push(`«${t.text}»: ${ratio.toFixed(2)}:1 (${fg} sobre ${bg}; mínimo ${min}:1)`);
+  }
+  return bad;
+}
+
+/** El botón principal: lo que más se ve dentro es tinta, y su texto visible, tiza (≥ 4,5:1). */
+async function expectPrimary(page: Page, target: Locator, where: string) {
+  await expect(target, `${where}: el botón principal`).toBeVisible();
+  await target.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+  const [fill] = await seenFills(page, [await rectOf(target)], 3);
+  expect(near(fill, PALETTE.tinta, 4), `${where}: el botón principal en tinta #16202E (se ve ${fill})`).toBe(true);
+  const texts = await inks(target);
+  expect(texts.length, `${where}: el botón tiene texto visible`).toBeGreaterThan(0);
+  for (const t of texts) {
+    const ink = await paint(page, [`rgb(${fill.join(",")})`, t.color]);
+    expect(near(ink, PALETTE.tiza, 4), `${where}: «${t.text}» en tiza #F7F4EE (es ${ink})`).toBe(true);
+    expect(contrast(ink, fill), `${where}: contraste de «${t.text}»`).toBeGreaterThanOrEqual(4.5);
+  }
+}
+
+anonymous.describe("T36 · paleta Azul noche sin sesión", () => {
+  anonymous.use({ storageState: NO_SESSION });
+
+  anonymous("el botón principal en tinta #16202E con el texto en tiza: «Entrar» en /login, «Crear cuenta» en /registro y la placa de salida «Probar con la cuenta demo» en /", async ({ page }) => {
+    await page.goto("/login");
+    await expectPrimary(page, button(page, "Entrar"), "/login");
+    await page.goto("/registro");
+    await expectPrimary(page, button(page, "Crear cuenta"), "/registro");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await expectPrimary(page, button(page, "Probar con la cuenta demo").first(), "/");
+  });
+
+  for (const path of ["/login", "/registro", "/no-existe", "/"]) {
+    anonymous(`${path}: ningún texto visible por debajo de 4,5:1 (3:1 en grande) contra lo que tiene detrás`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(path);
+      if (path === "/") {
+        // Que entre todo lo que entra al bajar; lowContrast vuelve arriba.
+        const height = await page.evaluate(() => document.documentElement.scrollHeight);
+        for (let y = 0; y <= height; y += 400) {
+          await page.evaluate((top) => window.scrollTo(0, top), y);
+          await page.waitForTimeout(80);
+        }
+      }
+      await page.waitForTimeout(300);
+      expect(await lowContrast(page), `${path}: textos con poco contraste`).toEqual([]);
+    });
+  }
+});
+
+test.describe("T36 · paleta Azul noche con sesión", () => {
+  test.use({ timezoneId: MADRID });
+  test.afterEach(async ({ api }) => {
+    await cleanUp(api);
+  });
+
+  test("/app: «Crear» es el botón principal, en tinta #16202E con el texto en tiza", async ({ page }) => {
+    await openApp(page);
+    await expectPrimary(page, button(page, "Crear"), "/app");
+  });
+
+  test("/app con un hábito de cada color (hoy y hoy−2 marcados), su historial y el mensaje de error: ningún texto visible por debajo de 4,5:1 (3:1 en grande)", async ({ page, api }) => {
+    const p = prefix();
+    const names = COLORS.map((c) => `${p}-${c}`);
+    const ids = await seed(api, ...COLORS.map((color, i) => ({ name: names[i], color })));
+    const today = dayAt(MADRID, new Date());
+    for (const id of ids) await mark(api, id, today, addDays(today, -2));
+    await openApp(page);
+    for (const name of names) await expect(dayButton(page, "Hoy", name)).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(300);
+    expect(await lowContrast(page), "/app: textos con poco contraste").toEqual([]);
+
+    await failServerActions(page);
+    await dayButton(page, "Ayer", names[0]).click();
+    await expect(announced(page, GENERIC)).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await lowContrast(page), "/app con el error a la vista: textos con poco contraste").toEqual([]);
+
+    for (const id of [ids[0], ids[4]]) {
+      await page.goto(`/app/habitos/${id}`);
+      await expect(page.getByRole("button", { name: /, hoy$/ })).toHaveAttribute("aria-pressed", "true");
+      await page.waitForTimeout(300);
+      expect(await lowContrast(page), `/app/habitos/${id}: textos con poco contraste`).toEqual([]);
+    }
   });
 });

@@ -9,7 +9,7 @@ export default function LoginPage() {
     <>
       <h1 className="mb-6 text-3xl font-bold text-tinta">Entrar</h1>
       <AuthForm mode="login" />
-      <p className="mt-6 text-center text-sm text-tinta/80">
+      <p className="mt-6 text-center text-sm text-secundario">
         ¿No tienes cuenta?{" "}
         <Link href="/registro" className="font-medium text-pista-azul underline underline-offset-2">
           Crear cuenta

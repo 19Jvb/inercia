@@ -53,7 +53,7 @@ function Unlinked({ bot, focusAfterSwap, willSwap }: SwapProps & { bot: string }
 
   return (
     <div className="mt-2 flex flex-col items-start gap-4">
-      <p className="text-tinta/80">Marca tus hábitos de hoy desde Telegram.</p>
+      <p className="text-secundario">Marca tus hábitos de hoy desde Telegram.</p>
       <form action={requestCode} className="flex flex-col items-start gap-2">
         <button
           ref={focusAfterSwap}
@@ -84,7 +84,7 @@ function Unlinked({ bot, focusAfterSwap, willSwap }: SwapProps & { bot: string }
               {state.code}
             </output>
           </p>
-          <p className="text-sm text-tinta/80">
+          <p className="text-sm text-secundario">
             Caduca en 10 minutos. También puedes enviar <code className="font-mono">{`/vincular ${state.code}`}</code> al
             bot.
           </p>
@@ -129,7 +129,7 @@ function Linked({ since, focusAfterSwap, willSwap }: SwapProps & { since: string
 
   return (
     <form action={unlink} className="mt-2 flex flex-col items-start gap-4">
-      <p className="text-tinta/80">Vinculado con Telegram desde el {since}.</p>
+      <p className="text-secundario">Vinculado con Telegram desde el {since}.</p>
       <button ref={focusAfterSwap} type="submit" disabled={unlinking} className={secondaryButton}>
         {unlinking && <Spinner />}
         Desvincular

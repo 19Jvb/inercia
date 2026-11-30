@@ -1,6 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test as anonymous, type Page } from "@playwright/test";
-import { GENERIC, LOGIN_URL, button, failServerActions, families, moving, openApp, tabTo, test as withSession } from "./helpers";
+import {
+  GENERIC,
+  HABIT_TONES,
+  LOGIN_URL,
+  PALETTE,
+  SECUNDARIO,
+  SOBRE_TINTA,
+  STAYERS,
+  button,
+  failServerActions,
+  families,
+  moving,
+  near,
+  openApp,
+  tabTo,
+  test as withSession,
+  type RGB,
+} from "./helpers";
 
 // T34: la portada con scrollytelling y 3D (tasks/todo.md, «Especificación del Orquestador», y PRODUCT.md). Sin sesión y
 // sin logins: los envíos de la demo se interceptan (500) y no llegan al servidor. Lo visual (la pista, la esfera, las lamas
@@ -438,6 +455,75 @@ anonymous.describe("T34 · respaldo sin 3D", () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(await staticArt(page), "la ilustración sigue al volver arriba").toBeGreaterThan(0);
     expect(errors, "errores en la consola").toEqual([]);
+  });
+});
+
+// T36: la ilustración estática con la paleta «Azul noche». Cada fill y stroke pintado de sus formas es un color de la
+// paleta (±4 por canal: la base, el azul de stayers, los textos secundarios, los tonos de hábito y el blanco) o un matiz
+// de la madera y el fondo: una mezcla de dos de tiza, lama, veta, tinta y blanco (±6 por canal, para variar las lamas o
+// sombrearlas); nada del
+// azul provisional #8EC5FF de T34-r3 ni de la paleta de T33. Lleva la madera (lama) y el azul #2E5BA8 (las lamas
+// encendidas, con el azul del hábito de ejemplo). Sin degradados (T34): un fill o stroke con url() solo puede apuntar a un
+// <pattern>, cuyas formas se miran igual. El canvas se revisa con capturas en el modo 2 (con la luz, sus píxeles no son
+// los colores planos).
+const ALLOWED: RGB[] = [...Object.values(PALETTE), STAYERS, SECUNDARIO, SOBRE_TINTA, ...Object.values(HABIT_TONES), [255, 255, 255]];
+const WOOD: RGB[] = [PALETTE.tiza, PALETTE.lama, PALETTE.veta, PALETTE.tinta, [255, 255, 255]];
+/** c está (±tol por canal) en el segmento que va de p a q: una mezcla de los dos. */
+const onMix = (c: RGB, p: RGB, q: RGB, tol: number) => {
+  const d = q.map((v, k) => v - p[k]);
+  const dd = d.reduce((s, v) => s + v * v, 0);
+  const t = Math.max(0, Math.min(1, dd ? c.reduce((s, v, k) => s + (v - p[k]) * d[k], 0) / dd : 0));
+  return p.every((v, k) => Math.abs(v + t * d[k] - c[k]) <= tol);
+};
+const inArtPalette = (c: RGB) => ALLOWED.some((p) => near(c, p, 4)) || WOOD.some((p, i) => WOOD.some((q, j) => j > i && onMix(c, p, q, 6)));
+
+anonymous.describe("T36 · la ilustración con la paleta Azul noche", () => {
+  anonymous.use({ viewport: { width: 1280, height: 800 } });
+
+  anonymous("con movimiento reducido, la ilustración estática solo usa colores de la paleta nueva (o matices de su madera), con la lama y el azul #2E5BA8, y sin degradados", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.waitForTimeout(1000);
+    expect(await staticArt(page), "la ilustración estática en la primera pantalla").toBeGreaterThan(0);
+    const art = await page.evaluate(() => {
+      const svg = [...document.querySelectorAll("main svg")]
+        .filter((el) => !el.closest("h1") && !el.parentElement?.closest("svg") && el.closest('[aria-hidden="true"]') !== null)
+        .map((el) => ({ el, area: el.getBoundingClientRect().width * el.getBoundingClientRect().height }))
+        .sort((a, b) => b.area - a.area)[0]?.el;
+      if (!svg) return null;
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      const rgb = (c: string) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = "rgba(0, 0, 0, 0)";
+        ctx.fillStyle = c;
+        ctx.fillRect(0, 0, 1, 1);
+        const d = ctx.getImageData(0, 0, 1, 1).data;
+        return d[3] > 0 ? [d[0], d[1], d[2]] : null;
+      };
+      const colors: number[][] = [];
+      const gradients: string[] = [];
+      for (const el of svg.querySelectorAll("path, rect, circle, ellipse, line, polyline, polygon, text, tspan, use")) {
+        const s = getComputedStyle(el);
+        for (const paint of [s.fill, s.stroke]) {
+          if (!paint || paint === "none") continue;
+          const ref = paint.match(/url\(["']?#([^"')]+)/);
+          if (ref) {
+            const target = svg.ownerDocument.getElementById(ref[1]);
+            if (target?.tagName.toLowerCase() !== "pattern") gradients.push(`${el.tagName.toLowerCase()} → ${paint} (${target?.tagName ?? "?"})`);
+            continue;
+          }
+          const c = rgb(paint);
+          if (c) colors.push(c);
+        }
+      }
+      return { colors, gradients };
+    });
+    expect(art, "el svg de la ilustración").not.toBeNull();
+    const foreign = [...new Set(art!.colors.map((c) => c.join(",")))].filter((c) => !inArtPalette(c.split(",").map(Number) as RGB));
+    expect(foreign, "colores de la ilustración fuera de la paleta Azul noche").toEqual([]);
+    expect(art!.gradients, "sin degradados").toEqual([]);
+    expect(art!.colors.some((c) => near(c as RGB, PALETTE.lama, 4)), "la madera: lama #E8DCC6").toBe(true);
+    expect(art!.colors.some((c) => near(c as RGB, PALETTE.azul, 4)), "el azul #2E5BA8 (lamas encendidas y banda)").toBe(true);
   });
 });
 

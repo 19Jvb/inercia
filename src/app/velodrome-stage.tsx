@@ -112,7 +112,7 @@ function Scoreboard({ progress }: { progress: () => number }) {
   return (
     <div
       aria-hidden="true"
-      className="absolute top-5 right-5 flex flex-col items-end bg-tinta px-3 pt-1.5 pb-2 text-white sm:top-8 sm:right-10 sm:px-4"
+      className="absolute top-5 right-5 flex flex-col items-end bg-tinta px-3 pt-1.5 pb-2 text-tiza sm:top-8 sm:right-10 sm:px-4"
     >
       <span data-marcador className="min-w-[3ch] text-right font-display text-5xl leading-none font-bold tabular-nums sm:text-7xl">
         {days}

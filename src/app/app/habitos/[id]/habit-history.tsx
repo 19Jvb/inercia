@@ -43,7 +43,7 @@ export function HabitHistory({
             {WEEKDAY_LETTERS.map((letter, i) => (
               <Fragment key={letter}>
                 {i > 0 && <StretchLink linked={false} color={habit.color} />}
-                <span className="w-11 shrink-0 text-center text-xs font-semibold text-tinta/70">{letter}</span>
+                <span className="w-11 shrink-0 text-center text-xs font-semibold text-secundario">{letter}</span>
               </Fragment>
             ))}
           </div>
@@ -60,7 +60,7 @@ export function HabitHistory({
                     ) : day > today ? (
                       <span
                         aria-hidden="true"
-                        className="flex size-11 shrink-0 items-center justify-center rounded-[3px] border border-dashed border-tinta/40 text-sm text-tinta/70 tabular-nums"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-[3px] border border-dashed border-tinta/40 text-sm text-secundario tabular-nums"
                       >
                         {Number(day.slice(8))}
                       </span>

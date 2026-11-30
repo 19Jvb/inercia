@@ -4,7 +4,7 @@ import { BrandGlyph } from "@/app/brand-glyph";
 import { DemoButton } from "@/app/demo-form";
 import { ProductPreview } from "@/app/product-preview";
 import { TelegramPreview } from "@/app/telegram-preview";
-import { buttonBase, focusRing } from "@/app/ui";
+import { buttonBase, focusRing, primaryColors } from "@/app/ui";
 import { VelodromeArt } from "@/app/velodrome-art";
 import { VelodromeStage } from "@/app/velodrome-stage";
 
@@ -24,9 +24,9 @@ const lanes = [
   },
 ];
 
-const demoClass = "bg-pista-azul text-white hover:bg-tinta min-h-14 px-6 text-lg";
+const demoClass = `${primaryColors} min-h-14 px-6 text-lg`;
 const sceneTitle = "text-5xl leading-[0.9] font-bold text-balance text-tinta sm:text-7xl";
-const sceneText = "mt-4 max-w-md text-lg text-pretty text-tinta/85";
+const sceneText = "mt-4 max-w-md text-lg text-pretty text-secundario";
 const column = "px-5 sm:px-10 lg:px-16";
 
 // The landing as a ride in seven scenes. The first four scroll over the velodrome (VelodromeStage), which the scroll
@@ -47,7 +47,7 @@ export default function Home() {
           <p className="text-halo mt-5 max-w-xl font-display text-3xl leading-tight font-semibold text-balance text-tinta sm:text-4xl">
             Lo difícil es empezar. Después, todo empuja.
           </p>
-          <p className="text-halo mt-3 max-w-md text-lg text-pretty text-tinta/85">
+          <p className="text-halo mt-3 max-w-md text-lg text-pretty text-secundario">
             Crea tus hábitos diarios y márcalos cada día que los cumplas. Cada día cumplido suma impulso, y fallar uno
             frena, pero no borra lo andado.
           </p>
@@ -128,12 +128,12 @@ export default function Home() {
               key={lane.name}
               className="relative grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-4 border-b border-veta px-4 pt-6 pb-10 last:border-b-0 sm:grid-cols-[4rem_minmax(0,1fr)] sm:px-6"
             >
-              <span aria-hidden="true" className="flex h-12 items-center justify-center bg-tinta font-display text-3xl font-bold text-white sm:h-14">
+              <span aria-hidden="true" className="flex h-12 items-center justify-center bg-tinta font-display text-3xl font-bold text-tiza sm:h-14">
                 {i + 1}
               </span>
               <div>
                 <h3 className="text-3xl font-bold text-tinta sm:text-4xl">{lane.name}</h3>
-                <p className="mt-1 max-w-xl text-pretty text-tinta/85">{lane.text}</p>
+                <p className="mt-1 max-w-xl text-pretty text-secundario">{lane.text}</p>
               </div>
               <span
                 aria-hidden="true"
@@ -166,7 +166,7 @@ export default function Home() {
         <p className={sceneText}>
           Prueba la cuenta demo con sus datos de ejemplo, o crea tu cuenta y marca hoy tu primer día.
         </p>
-        <p className="mt-3 max-w-md text-pretty text-tinta/85">
+        <p className="mt-3 max-w-md text-pretty text-secundario">
           Nadie más ve tus hábitos: cada cuenta solo puede leer y editar los suyos.
         </p>
         <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-start">

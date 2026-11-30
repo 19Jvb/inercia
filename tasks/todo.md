@@ -359,7 +359,7 @@
     - **Movimiento del DOM:** las escenas no repiten la misma entrada. Hay un único momento con firma, el empuje de la esfera; el resto entra con la curva `--ease-out` y sin desplazamientos grandes. Con movimiento reducido, nada se mueve.
     - **Calidad:** axe sin serious ni critical; teclado completo; 375 px sin scroll horizontal y objetivos de 44×44; sin errores en la consola; la portada sigue siendo útil con el 3D desactivado.
     - **Al terminar (contrato FINISH de *impeccable*), aplazado hasta después de T36 para que la revisión y DESIGN.md recojan la paleta definitiva:** revisión del *impeccable-finish-reviewer* con capturas de escritorio y de móvil, y después DESIGN.md con el *impeccable-documenter*.
-- [ ] **T36: Paleta armonizada «Azul noche» (pedido por el humano el 2026-11-29: «necesito armonía en los colores y buen contraste»).** El humano eligió la paleta B entre tres propuestas que se le enseñaron aplicadas a la interfaz (`.impeccable/paletas.html`, local). Sustituye los colores de T33 y T34 sin cambiar nada más:
+- [x] **T36: Paleta armonizada «Azul noche» (pedido por el humano el 2026-11-29: «necesito armonía en los colores y buen contraste»).** El humano eligió la paleta B entre tres propuestas que se le enseñaron aplicadas a la interfaz (`.impeccable/paletas.html`, local). Sustituye los colores de T33 y T34 sin cambiar nada más:
   - **Base:**
     - `tiza #F7F4EE`;
     - `lama #E8DCC6` y `veta #D6C4A4`;

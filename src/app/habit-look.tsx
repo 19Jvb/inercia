@@ -9,7 +9,7 @@ import { currentStreak, habitStats, todayNudge } from "@/lib/streak";
 export const cellClass = (done: boolean, future: boolean, color: string) =>
   `size-3 rounded-[2px] border ${future ? "border-dashed border-tinta/60" : done ? habitColor(color).done : "border-tinta/60"}`;
 
-// The gap between two days. Between two marked ones it is the stretch of impulse: filled in their 700 at their full
+// The gap between two days. Between two marked ones it is the stretch of impulse: filled in their tone at their full
 // height, and with the corners they share squared (joinedCorners) both days read as one band, even with the 3 px
 // gaps of a phone. The gaps grow to fill a phone and stay at 8 px above. The band grows out of the day that was
 // already marked (`from`) and shrinks back into it.
@@ -54,7 +54,7 @@ export function SprinterLine({ lineRef }: { lineRef?: Ref<HTMLSpanElement> }) {
 }
 
 // The stats as a lap board and, while today is unmarked, the nudge below them: outside the <dl>, so its values stay
-// as they are. The current streak leads, large and in the habit's 700; the best streak and the last 30 days are
+// as they are. The current streak leads, large and in the habit's tone; the best streak and the last 30 days are
 // small slates in ink, no wider than 8rem wherever the board sits. The three figures share one baseline.
 export function HabitStats({
   marked,
@@ -77,20 +77,20 @@ export function HabitStats({
         {stats.map(([term, value], i) =>
           i === 0 ? (
             <div key={term} className="flex min-w-0 flex-col">
-              <dt className="text-xs text-tinta/70">{term}</dt>
+              <dt className="text-xs text-secundario">{term}</dt>
               <dd ref={streakRef} className={`font-display text-4xl leading-none font-bold tabular-nums ${habitColor(color).streak}`}>
                 {value}
               </dd>
             </div>
           ) : (
             <div key={term} className="flex min-w-0 flex-col rounded-[3px] bg-tinta px-2.5 py-1.5">
-              <dt className="text-[11px] leading-tight text-lama">{term}</dt>
-              <dd className="font-display text-xl leading-tight font-semibold text-white tabular-nums">{value}</dd>
+              <dt className="text-[11px] leading-tight text-sobre-tinta">{term}</dt>
+              <dd className="font-display text-xl leading-tight font-semibold text-tiza tabular-nums">{value}</dd>
             </div>
           ),
         )}
       </dl>
-      {nudge && <p className="text-sm text-tinta/70">{nudge}</p>}
+      {nudge && <p className="text-sm text-secundario">{nudge}</p>}
     </>
   );
 }
@@ -100,7 +100,7 @@ const rowLabels = ["L", "", "X", "", "V", "", ""];
 
 export function HeatmapRowLabels() {
   return (
-    <div aria-hidden="true" className="grid grid-rows-7 gap-[3px] text-[10px] leading-3 text-tinta/70">
+    <div aria-hidden="true" className="grid grid-rows-7 gap-[3px] text-[10px] leading-3 text-secundario">
       {rowLabels.map((label, i) => (
         <span key={i}>{label}</span>
       ))}

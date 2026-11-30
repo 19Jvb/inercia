@@ -1,7 +1,10 @@
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
+  COLORS as COLOR_IDS,
   GENERIC,
+  HABIT_NAMES,
+  HABIT_TONES,
   alert,
   announced,
   button,
@@ -17,7 +20,9 @@ import {
   slowSubmits,
   tabTo,
   test,
+  near,
   tooLong,
+  type RGB,
 } from "./helpers";
 
 // T06 con el usuario de E2E (no la demo): fixture de sesión, siembra y limpieza en helpers.ts.
@@ -28,7 +33,9 @@ async function stored(api: SupabaseClient, name: string) {
   return data;
 }
 
-const COLORS = ["Rojo", "Naranja", "Ámbar", "Verde", "Azul", "Violeta"];
+// T36: los nombres visibles nuevos (los ids de la BD no cambian), en el orden de los ids.
+const COLORS = COLOR_IDS.map((c) => HABIT_NAMES[c]);
+const DEFAULT = HABIT_NAMES.green;
 const DUPLICATE = "Ya tienes un hábito con ese nombre.";
 const colorGroup = (page: Page) =>
   page.getByRole("radiogroup", { name: "Color" }).or(page.getByRole("group", { name: "Color" })).first();
@@ -75,7 +82,7 @@ test.describe("lista", () => {
     expect(positions, "orden por created_at, el más antiguo primero").toEqual([...positions].sort((x, y) => x - y));
   });
 
-  test("cada hábito muestra su nombre y una muestra de su color (fondo): rojo para Rojo y azul para Azul", async ({ page, api }) => {
+  test("cada hábito muestra su nombre y una muestra de su color (fondo): Granate #9E3241 para red y Azul #2E5BA8 para blue", async ({ page, api }) => {
     const p = prefix();
     await seed(api, { name: `${p}-rojo`, color: "red" }, { name: `${p}-azul`, color: "blue" });
     await openApp(page);
@@ -84,8 +91,8 @@ test.describe("lista", () => {
     // Solo cuentan los fondos que distinguen un hábito del otro (no los de los botones comunes).
     const reddish = red.filter((c) => !blue.includes(c)).map((c) => c.split(",").map(Number));
     const bluish = blue.filter((c) => !red.includes(c)).map((c) => c.split(",").map(Number));
-    expect(reddish.some(([r, g, b]) => r > g + 60 && r > b + 60), `sin muestra roja: ${red}`).toBe(true);
-    expect(bluish.some(([r, g, b]) => b > r + 60 && b > g + 60), `sin muestra azul: ${blue}`).toBe(true);
+    expect(reddish.some((c) => near(c as RGB, HABIT_TONES.red, 4)), `sin muestra Granate #9E3241: ${red}`).toBe(true);
+    expect(bluish.some((c) => near(c as RGB, HABIT_TONES.blue, 4)), `sin muestra Azul #2E5BA8: ${blue}`).toBe(true);
   });
 
   test("vacío: «Aún no tienes hábitos» junto al formulario; al crear uno, desaparece", async ({ page, api }) => {
@@ -103,14 +110,24 @@ test.describe("lista", () => {
 });
 
 test.describe("crear", () => {
-  test("«Nuevo hábito» con «Nombre», radios «Color» (Rojo…Violeta, Verde por defecto) y «Crear»", async ({ page }) => {
+  test("«Nuevo hábito» con «Nombre», radios «Color» (Granate, Teja, Mostaza, Pino, Azul e Índigo, con su nombre visible en la etiqueta; Pino por defecto) y «Crear»", async ({ page }) => {
     await openApp(page);
     await expect(page.getByRole("heading", { name: "Nuevo hábito" })).toBeVisible();
     await expect(field(page, "Nombre")).toBeVisible();
     const radios = colorGroup(page).getByRole("radio");
     await expect(radios).toHaveCount(COLORS.length);
     for (const [i, color] of COLORS.entries()) await expect(radios.nth(i)).toHaveAccessibleName(color);
-    await expect(radio(page, "Verde")).toBeChecked();
+    // El nombre se ve: es el texto de la etiqueta del radio, pintado (no solo sr-only).
+    const labels = await radios.evaluateAll((els) =>
+      els.map((el) => {
+        const label = (el as HTMLInputElement).labels?.[0] ?? el.closest("label");
+        const r = label?.getBoundingClientRect();
+        return { text: (label?.textContent ?? "").trim(), shown: !!r && r.width > 1 && r.height > 1 };
+      }),
+    );
+    expect(labels, "las etiquetas visibles de los radios").toEqual(COLORS.map((text) => ({ text, shown: true })));
+    for (const old of ["Rojo", "Naranja", "Ámbar", "Verde", "Violeta"]) await expect(radio(page, old), `«${old}» ya no es un color`).toHaveCount(0);
+    await expect(radio(page, DEFAULT)).toBeChecked();
     await expect(button(page, "Crear")).toBeVisible();
   });
 
@@ -325,7 +342,7 @@ test.describe("accesibilidad y móvil", () => {
     await page.keyboard.type(name);
     const unfocused = await colorGroup(page).screenshot();
     // El radio puede estar oculto y pintar el foco en su etiqueta: se compara la imagen del grupo.
-    await tabTo(page, radio(page, "Verde"), { checkRing: false });
+    await tabTo(page, radio(page, DEFAULT), { checkRing: false });
     expect((await colorGroup(page).screenshot()).equals(unfocused), "el foco en los radios no se ve").toBe(false);
     await page.keyboard.press("ArrowRight");
     await expect(radio(page, "Azul")).toBeChecked();

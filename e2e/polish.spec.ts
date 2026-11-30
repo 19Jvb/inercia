@@ -4,6 +4,8 @@ import {
   COLORS,
   EASE_OUT,
   GENERIC,
+  HABIT_NAMES,
+  HABIT_TONES,
   HUES,
   MADRID,
   PALETTE,
@@ -317,8 +319,9 @@ test.describe("T11 · /app", () => {
     await expectBrandGlyph(page);
   });
 
-  // T33: el relleno se mide en una captura (lo que se ve), y el día sin marcar es una lama (#E6CFA4), no un hueco con borde.
-  test("2 · el color del hábito recorre su cadena: el día marcado (texto blanco ≥ 4.5:1) y las celdas cumplidas van en el tono de cada hábito; no cumplido = una lama (#E6CFA4)", async ({ page, api }) => {
+  // T33: el relleno se mide en una captura (lo que se ve), y el día sin marcar es una lama (#E8DCC6), no un hueco con borde.
+  // T36: el día marcado lleva el tono exacto de su color (HABIT_TONES, ±4 por canal) con texto blanco ≥ 4,5:1.
+  test("2 · el color del hábito recorre su cadena: el día marcado (su tono exacto: Granate #9E3241, Teja #B0442F, Mostaza #8C6414, Pino #3E7050, Azul #2E5BA8, Índigo #5B4A9A; texto blanco ≥ 4.5:1) y las celdas cumplidas van en el tono de cada hábito; no cumplido = una lama (#E8DCC6)", async ({ page, api }) => {
     const names = await seedColors(page, api, COLORS);
     const fills = new Map<Color, string>();
     for (const [i, color] of COLORS.entries()) {
@@ -329,6 +332,7 @@ test.describe("T11 · /app", () => {
       const [fill] = await seenFills(page, [await rectOf(hoy)]);
       fills.set(color, fill.join(","));
       expect(inHue(fill, color), `«Hoy» marcado de ${color}: fondo ${fill} (tono ${hue(fill).toFixed(0)}°) fuera de ${HUES[color]}`).toBe(true);
+      expect(near(fill, HABIT_TONES[color], 4), `«Hoy» marcado de ${color} («${HABIT_NAMES[color]}»): fondo ${fill}, se espera ${HABIT_TONES[color]}`).toBe(true);
 
       const texts = await hoy.evaluate((el) => {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -351,7 +355,7 @@ test.describe("T11 · /app", () => {
       const ayer = dayButton(page, "Ayer", name);
       await expect(ayer).toHaveAttribute("aria-pressed", "false");
       const [empty] = await seenFills(page, [await rectOf(ayer)]);
-      expect(near(empty, PALETTE.lama, 4), `«Ayer» sin marcar de ${color}: la lama #E6CFA4 (se ve ${empty})`).toBe(true);
+      expect(near(empty, PALETTE.lama, 4), `«Ayer» sin marcar de ${color}: la lama #E8DCC6 (se ve ${empty})`).toBe(true);
 
       // Celdas cumplidas del mapa: del tono del hábito y ≥ 3:1 contra lo que tienen detrás (WCAG 1.4.11).
       const done = heatmap(page, name).locator('[data-done="true"]');
@@ -454,7 +458,7 @@ test.describe("T11 · /app", () => {
 
   test("7 · accent-color en los radios y tabular-nums en las cifras de la <dl> y en el número de cada día", async ({ page, api }) => {
     const [name] = await seedColors(page, api, ["violet"]);
-    const accent = await page.getByRole("radio", { name: "Verde", exact: true }).evaluate((el) => getComputedStyle(el).accentColor);
+    const accent = await page.getByRole("radio", { name: HABIT_NAMES.green, exact: true }).evaluate((el) => getComputedStyle(el).accentColor);
     expect(accent, "accent-color del radio").not.toBe("auto");
     const numeric = (target: Locator) =>
       target.evaluate((root) => {

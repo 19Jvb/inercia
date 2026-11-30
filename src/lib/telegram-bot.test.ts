@@ -695,14 +695,14 @@ const DUPLICATE = "Ya tienes un hábito con ese nombre.";
 const LIMIT = "Has llegado al máximo de 50 hábitos.";
 const PALETTE = [
   [
-    { text: "🔴 Rojo", callback_data: "k:red" },
-    { text: "🟠 Naranja", callback_data: "k:orange" },
-    { text: "🟡 Ámbar", callback_data: "k:amber" },
+    { text: "🔴 Granate", callback_data: "k:red" },
+    { text: "🟠 Teja", callback_data: "k:orange" },
+    { text: "🟡 Mostaza", callback_data: "k:amber" },
   ],
   [
-    { text: "🟢 Verde", callback_data: "k:green" },
+    { text: "🟢 Pino", callback_data: "k:green" },
     { text: "🔵 Azul", callback_data: "k:blue" },
-    { text: "🟣 Violeta", callback_data: "k:violet" },
+    { text: "🟣 Índigo", callback_data: "k:violet" },
   ],
 ];
 const palette = (name: string) => ({ chat_id: CHAT, text: `Elige un color para «${name}».`, reply_markup: { inline_keyboard: PALETTE } });

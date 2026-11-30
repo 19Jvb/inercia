@@ -9,7 +9,7 @@ export default function HabitNotFound() {
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-start gap-4 px-3 py-8 sm:px-4">
         <h1 className="font-display text-3xl font-bold text-tinta">No encontramos ese hábito.</h1>
-        <p className="text-tinta/80">Puede que se haya borrado o que el enlace no esté bien.</p>
+        <p className="text-secundario">Puede que se haya borrado o que el enlace no esté bien.</p>
         <Link href="/app" className={secondaryButton}>
           Tus hábitos
         </Link>

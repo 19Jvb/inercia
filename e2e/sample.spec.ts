@@ -370,6 +370,8 @@ test.describe("accesibilidad y móvil", () => {
     await test.step("vacío con el botón", () => expectNoSeriousA11yViolations(page));
     await loadButton(page).click();
     await expectSampleListed(page);
+    // T36-r1: las filas recién cargadas entran con opacidad (T33); axe mide el estado final, no el fundido a medias.
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
     await test.step("con los datos de ejemplo", () => expectNoSeriousA11yViolations(page));
   });
 

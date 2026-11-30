@@ -193,9 +193,9 @@ describe("shade", () => {
 });
 
 describe("paintedStrips", () => {
-  it("las líneas de la pista: azul, negra y roja, sin otros colores", () => {
+  it("las líneas de la pista: la banda azul, la negra, la roja y la azul de stayers, sin otros colores", () => {
     const colors = new Set(paintedStrips().map((s) => s.color));
-    expect([...colors].sort()).toEqual([PAINT.azul, PAINT.esprinter, PAINT.tinta].sort());
+    expect([...colors].sort()).toEqual([PAINT.azul, PAINT.esprinter, PAINT.tinta, PAINT.stayers].sort());
   });
 });
 

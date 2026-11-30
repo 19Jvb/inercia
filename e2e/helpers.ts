@@ -372,7 +372,8 @@ export async function expectHeatmap(page: Page, habit: string, marks: string[], 
 export type RGB = [number, number, number];
 export const COLORS = ["red", "orange", "amber", "green", "blue", "violet"] as const;
 export type Color = (typeof COLORS)[number];
-/** Tono (HSL) de cada color del hábito, con margen para el 600 y el 700 de Tailwind (red-700 ≈ 358°, amber-700 ≈ 25°…). */
+/** Tono (HSL) de cada color del hábito, con margen para sus variantes (T36: Granate ≈ 352°, Teja ≈ 10°, Mostaza = 40°,
+ * Pino ≈ 142°, Azul ≈ 218°, Índigo ≈ 253°). El tono exacto del día marcado se fija con HABIT_TONES. */
 export const HUES: Record<Color, [number, number]> = {
   red: [345, 368],
   orange: [8, 21],
@@ -527,7 +528,7 @@ export const moving = (page: Page, allowed: string) =>
  * - lo pulsable (botones, enlaces, labels): transform ≤ 160 ms y colores ≤ 200 ms (hover);
  * - los botones de día y lo que llevan dentro (T33): colores y clip-path ≤ 200 ms (el relleno), transform y opacity
  *   ≤ 240 ms (la línea de esprínter);
- * - la línea de esprínter, si va fuera del botón (un elemento con el fondo #D62828): transform y opacity ≤ 240 ms;
+ * - la línea de esprínter, si va fuera del botón (un elemento con el fondo #C2452E): transform y opacity ≤ 240 ms;
  * - los conectores [data-link] (T33): transform y opacity ≤ 180 ms (el tramo crece con scaleX);
  * - las cifras de la <dl> (T33): transform y opacity ≤ 220 ms (la racha sube);
  * - las filas <li> (T33): transform y opacity ≤ 240 ms (borrar y la entrada de los datos de ejemplo);
@@ -929,17 +930,40 @@ export function chainProblems(days: ChainDay[], bands: ChainBand[], linked: bool
   return out;
 }
 
-// ---------- Identidad Velódromo (T33) ----------
-// Paleta cerrada de tasks/todo.md (T33). Los colores se comparan en sRGB, con un margen por canal.
+// ---------- Identidad Velódromo (T33), paleta «Azul noche» (T36) ----------
+// Paleta cerrada de tasks/todo.md (T36, sustituye a la de T33). Los colores se comparan en sRGB, con un margen por canal.
 
 export const PALETTE = {
-  tiza: [247, 243, 234],
-  lama: [230, 207, 164],
-  veta: [217, 188, 138],
-  azul: [29, 78, 216],
-  tinta: [17, 17, 17],
-  esprinter: [214, 40, 40],
+  tiza: [247, 244, 238], // #F7F4EE
+  lama: [232, 220, 198], // #E8DCC6
+  veta: [214, 196, 164], // #D6C4A4
+  azul: [46, 91, 168], // #2E5BA8, pista-azul
+  tinta: [22, 32, 46], // #16202E, azul noche
+  esprinter: [194, 69, 46], // #C2452E, solo «hoy»
 } satisfies Record<string, RGB>;
+/** Texto secundario sobre tiza (#4F5866) y texto sobre la tinta (#C9D2DE). */
+export const SECUNDARIO: RGB = [79, 88, 102];
+export const SOBRE_TINTA: RGB = [201, 210, 222];
+/** El azul de stayers de la franja de pista (#8FA7CF). */
+export const STAYERS: RGB = [143, 167, 207];
+/** El tono de cada color de hábito (T36): mismo id de BD, tono y nombre visible nuevos; texto blanco ≥ 4,5:1. */
+export const HABIT_TONES: Record<Color, RGB> = {
+  red: [158, 50, 65], // #9E3241
+  orange: [176, 68, 47], // #B0442F
+  amber: [140, 100, 20], // #8C6414
+  green: [62, 112, 80], // #3E7050
+  blue: [46, 91, 168], // #2E5BA8
+  violet: [91, 74, 154], // #5B4A9A
+};
+/** El nombre visible (y accesible) de cada color en el formulario, en el orden de COLORS. */
+export const HABIT_NAMES: Record<Color, string> = {
+  red: "Granate",
+  orange: "Teja",
+  amber: "Mostaza",
+  green: "Pino",
+  blue: "Azul",
+  violet: "Índigo",
+};
 
 export const near = (a: RGB, b: RGB, tol = 3) => a.every((v, k) => Math.abs(v - b[k]) <= tol);
 
@@ -1012,7 +1036,7 @@ export async function seenFills(page: Page, boxes: Box[], inset = 2): Promise<RG
 
 /**
  * La línea roja de esprínter bajo un día: en la franja que va de 8 px por encima de su borde inferior a 12 px por debajo,
- * cuántas filas de píxeles llevan una tira de #D62828 (±12 por canal) de al menos el 60 % del ancho del día.
+ * cuántas filas de píxeles llevan una tira de #C2452E (±12 por canal) de al menos el 60 % del ancho del día.
  */
 export async function sprinterRows(page: Page, day: Locator) {
   await day.scrollIntoViewIfNeeded();

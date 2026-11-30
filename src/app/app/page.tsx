@@ -58,7 +58,7 @@ async function HabitList() {
   if (habits.length === 0) {
     return (
       <div className="flex flex-col items-start gap-3">
-        <p className="text-tinta/80">
+        <p className="text-secundario">
           Aún no tienes hábitos. Crea el primero en «Nuevo hábito».
         </p>
         <LoadSampleForm />
@@ -93,7 +93,7 @@ async function TelegramSection() {
       <h2 id={TELEGRAM_HEADING_ID} className="text-lg font-semibold text-tinta">
         Telegram
       </h2>
-      {bot ? <TelegramStatus bot={bot} /> : <p className="mt-2 text-tinta/80">Telegram no está disponible ahora mismo.</p>}
+      {bot ? <TelegramStatus bot={bot} /> : <p className="mt-2 text-secundario">Telegram no está disponible ahora mismo.</p>}
     </section>
   );
 }

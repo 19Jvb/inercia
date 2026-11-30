@@ -270,7 +270,7 @@ function Heatmap({ habit, marked, today }: { habit: Habit; marked: string[]; tod
           ))}
         </div>
       </div>
-      <div aria-hidden="true" className="flex flex-col gap-1 text-xs text-tinta/70">
+      <div aria-hidden="true" className="flex flex-col gap-1 text-xs text-secundario">
         <span>Últimas 12 semanas</span>
         <span className="flex gap-3">
           {(
