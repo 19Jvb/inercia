@@ -1,10 +1,10 @@
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
   // Minimal on purpose: what is not declared here is not touched in production by `config push`.
-  "project_id": "eslabon",
+  "project_id": "inercia",
   "auth": {
-    "site_url": "https://eslabon-theta.vercel.app",
-    "additional_redirect_urls": ["https://eslabon-theta.vercel.app", "http://localhost:3000"],
+    "site_url": "https://inercia-habitos.vercel.app",
+    "additional_redirect_urls": ["https://inercia-habitos.vercel.app", "http://localhost:3000"],
     "enable_signup": true,
     "minimum_password_length": 8,
     "email": {

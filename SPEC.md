@@ -168,5 +168,5 @@ export function currentStreak(days: ReadonlySet<string>, today: string): number 
 ## 12. Preguntas abiertas
 
 1. ~~Las 4 preguntas de la entrega~~ → respondidas (T16).
-2. ~~Nombre~~ → **Inercia** (decidido). Repo: `github.com/19Jvb/eslabon`.
+2. ~~Nombre~~ → **Inercia** (decidido). Repo: `github.com/19Jvb/inercia`.
 3. ~~GitHub~~ → `19Jvb` (decidido).

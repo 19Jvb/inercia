@@ -52,7 +52,7 @@ Orquestador ──tarea + criterios──▶ Develop ──código + npm run che
 ## Pasos manuales del usuario (te avisaré en su momento, con instrucciones)
 1. T04: crear el proyecto de Supabase, ejecutar la migración, desactivar «Confirm email» y pasar la URL y la anon key.
 2. T05: crear dos usuarios en Supabase, el demo (para quien evalúe) y uno para el test de RLS.
-3. T12: crear el repo `19Jvb/eslabon` e importarlo en Vercel. Poner las variables de entorno y quitar Deployment Protection.
+3. T12: crear el repo `19Jvb/inercia` e importarlo en Vercel. Poner las variables de entorno y quitar Deployment Protection.
 4. T13: añadir los secrets en GitHub.
 5. T16: pegar las 4 preguntas.
 6. T20: crear el bot con @BotFather y escribir su token en `.env.local` (el Orquestador lo sube a Vercel sin imprimirlo).

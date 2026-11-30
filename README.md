@@ -1,37 +1,39 @@
 # Inercia
 
-**Lo difícil es empezar. Después, todo empuja.** Inercia es un tracker de hábitos diarios con un bot de Telegram. Lo ha hecho un equipo de tres agentes de Claude Code:
+**Lo difícil es empezar. Después, todo empuja.** Inercia es un tracker de hábitos diarios con un bot de Telegram y una portada con un velódromo en 3D. Lo ha hecho un equipo de tres agentes de Claude Code:
 - un **Orquestador** que reparte el trabajo;
 - **Develop**, que programa;
 - **Testing**, que revisa contra unas directrices y devuelve los fallos hasta que todo pasa.
 
 | | |
 |---|---|
-| **App (producción)** | **https://eslabon-theta.vercel.app** |
-| **Cuenta demo** | el botón «Probar con la cuenta demo», o `demo@example.com` / `Eslabon-demo-2026` |
-| **Bot de Telegram** | [@EslabonHabitsBot](https://t.me/EslabonHabitsBot) (se vincula desde la app) |
+| **App (producción)** | **https://inercia-habitos.vercel.app** |
+| **Cuenta demo** | el botón «Probar con la cuenta demo», o `demo@example.com` / `Inercia-demo-2026` |
+| **Bot de Telegram** | [@InerciaHabitosBot](https://t.me/InerciaHabitosBot) (se vincula desde la app) |
 | **Agentes** | [`CLAUDE.md`](CLAUDE.md) (Orquestador) · [`.claude/agents/develop.md`](.claude/agents/develop.md) · [`.claude/agents/testing.md`](.claude/agents/testing.md) |
 | **Rastro de revisiones** | [`docs/revisiones/`](docs/revisiones/README.md): un informe por tarea y por ronda |
+| **Diseño** | [`DESIGN.md`](DESIGN.md) (sistema Velódromo) · [`PRODUCT.md`](PRODUCT.md) |
 
 La cuenta demo es compartida y lleva datos de ejemplo. Su email y su contraseña no se pueden cambiar porque lo impide un trigger de la base de datos. Hay además una cuenta privada para la evaluación, también con datos de ejemplo; sus credenciales se entregan aparte.
 
 <p>
-  <img src="docs/capturas/app.png" alt="Lista de hábitos con la cadena de los últimos 7 días, la racha y el mapa de 12 semanas" width="62%">
+  <img src="docs/capturas/app.png" alt="Lista de hábitos: los 7 últimos días como lamas, la línea roja bajo hoy, las pizarras de racha y el mapa de 12 semanas" width="62%">
   <img src="docs/capturas/app-movil.png" alt="La misma lista en un móvil" width="22%">
 </p>
 <p>
-  <img src="docs/capturas/historial.png" alt="Historial de un hábito: calendario mensual con los días marcados unidos como una cadena" width="49%">
-  <img src="docs/capturas/landing.png" alt="Portada con el botón de la cuenta demo y una vista previa de la tarjeta" width="49%">
+  <img src="docs/capturas/historial.png" alt="Historial de un hábito: calendario mensual con los días seguidos unidos en un tramo de impulso" width="49%">
+  <img src="docs/capturas/landing.png" alt="Portada: el velódromo en 3D, el marcador de vueltas y la placa de salida con la cuenta demo" width="49%">
 </p>
 
 ---
 
 ## Qué hace la app
 
+- **Portada en 6 escenas con scroll** sobre un velódromo en 3D (three.js): una esfera rueda por una pista de lamas que se encienden con los días, frena en un hueco («fallar frena, no borra») y un marcador cuenta las vueltas. Sin WebGL, sin JavaScript o con «movimiento reducido» se ve una ilustración estática con la misma geometría.
 - **Registro e inicio de sesión** con email y contraseña. Al registrarte entras directamente, sin email de confirmación.
 - **Hábitos:** se crean con un nombre y un color, se pueden renombrar y se borran tras confirmar. Hay un máximo de 50 por cuenta.
 - **Marcar los días:**
-  - **La tarjeta** muestra los 7 últimos días. Los días seguidos se dibujan como una **cadena continua** del color del hábito, y la app avisa cuando hoy está pendiente («Marca hoy para llegar a 6 días»).
+  - **La tarjeta** muestra los 7 últimos días. Los días son lamas de madera; los seguidos se funden en un **tramo de impulso** del color del hábito, «hoy» lleva la línea roja de esprínter y la app avisa cuando está pendiente («Marca hoy para llegar a 6 días»).
   - **El historial de cada hábito** es un calendario mensual navegable, donde se puede marcar o desmarcar **cualquier día desde el 1 de enero de 2000 hasta hoy**.
 - **Estadísticas:** la racha actual, la mejor racha de todo el historial, el porcentaje de los últimos 30 días y un mapa de 12 semanas.
 - **El «hoy» de cada usuario** se calcula en su zona horaria, no en la UTC del servidor.
@@ -43,7 +45,7 @@ La cuenta demo es compartida y lleva datos de ejemplo. Su email y su contraseña
 
 Es una integración real con otro sistema, con las mismas piezas que pide una API de mensajería como WhatsApp Business: un webhook verificado, la vinculación segura de cuentas y la idempotencia.
 
-1. En `/app`, la sección **Telegram** tiene el botón **«Vincular con Telegram»**. Genera un **código de un solo uso** que caduca a los 10 minutos y muestra el botón **«Abrir Telegram»**, que lleva a `t.me/EslabonHabitsBot?start=<código>`. También vale enviar `/vincular <código>` al bot.
+1. En `/app`, la sección **Telegram** tiene el botón **«Vincular con Telegram»**. Genera un **código de un solo uso** que caduca a los 10 minutos y muestra el botón **«Abrir Telegram»**, que lleva a `t.me/InerciaHabitosBot?start=<código>`. También vale enviar `/vincular <código>` al bot.
 2. En Telegram, **Iniciar** vincula la cuenta, y el bot confirma en el chat que se ha vinculado.
 3. Desde ahí, **todo lo de la web**:
    - **`/hoy`**: los hábitos de hoy con un botón ⬜/✅ por hábito. Al pulsar uno, el día queda marcado o desmarcado y el mensaje se actualiza en el sitio.
@@ -66,6 +68,12 @@ Es una integración real con otro sistema, con las mismas piezas que pide una AP
 - **La lógica del bot** está en una función pura (`handleUpdate`) con 205 tests unitarios. Hay además 65 E2E contra un simulador de la API de Telegram, que comprueban también que las respuestas no llevan el token ni el secreto. En la revisión (T19-r1) se comprobó además que no aparecen en los logs del servidor.
 
 **Cada cuenta se vincula con un solo chat.** La demo es compartida: si la vinculas, la última persona que la vincule se queda con ella. Para probar el bot sin que nadie interfiera, crea tu propia cuenta en `/registro`; se tarda 30 segundos.
+
+## Diseño: la identidad Velódromo
+
+- **Idea:** cada día cumplido suma impulso y la racha es velocidad; de ahí el velódromo, sus lamas de madera, sus líneas pintadas y el marcador de vueltas.
+- **Proceso:** dirección elegida por el humano en la página de decisión de la skill *impeccable*; movimiento con el criterio de *emil-design-eng* (una sola curva, 150–240 ms, un único momento con firma: marcar hoy recorre la línea de esprínter); paleta «Azul noche» elegida por el humano entre tres propuestas con el contraste medido.
+- **Revisión final independiente** del *impeccable-finish-reviewer* con capturas de producción: dos rondas de correcciones (T37 y T38) hasta su veredicto «ship». El sistema resultante está en [`DESIGN.md`](DESIGN.md).
 
 ## El equipo de agentes
 
@@ -100,7 +108,7 @@ flowchart LR
 
 ### Lo que encontró el ciclo (de [`docs/revisiones/`](docs/revisiones/README.md))
 
-Las tareas de T00 a T29 dejaron 46 informes de revisión (más los de esta revisión final, T30), con varias rondas de rechazo reales. Algunos ejemplos:
+Las tareas de T00 a T38 dejaron 59 informes de revisión, con varias rondas de rechazo reales. Algunos ejemplos:
 
 - **T04:**
   - A la regex del matcher del proxy le faltaba un escape, y rutas como `/app/medico` no renovaban la sesión.
@@ -112,10 +120,12 @@ Las tareas de T00 a T29 dejaron 46 informes de revisión (más los de esta revis
 - **T22:** Develop descubrió en la guía de Next 16 que, con Cache Components, un `notFound()` en la página responde 200. El 404 real del historial lo decide el proxy, y es la misma respuesta para un id inválido, inexistente o ajeno.
 - **T24:** una **auditoría de seguridad independiente** ([informe y triaje](tasks/T24-auditoria.md)) no encontró nada crítico ni alto. Al corregir el hallazgo medio, Testing rechazó la migración (F-1): el trigger del límite contaba antes de que actuara la RLS, y eso dejaba saber si otro usuario tenía 50 hábitos.
 - **T27:** en el calendario del bot, los días marcados eran solo «✅», sin número. No se sabía qué día se desmarcaba, y un lector de pantalla habría leído «marca de verificación» siete veces seguidas. Testing lo rechazó y ahora se ve «✅18».
+- **T33:** con «hoy» marcado, la línea roja de esprínter tenía un contraste de 1,0 a 1,4 sobre el relleno del hábito (en naranja y ámbar desaparecía). Testing lo midió en capturas de los 6 colores; ahora va debajo de la lama, a 5:1.
+- **T34:** el frenazo de la esfera quedaba fuera de cuadro en tablets y portátiles de proporción media. Testing reconoció que ya estaba en su ronda anterior y no lo había visto; el arreglo vino con un test que barre 40 proporciones de pantalla.
 
 ## Stack
 
-Next.js 16 (App Router, Server Components, Server Actions, `cacheComponents`) · React 19 · TypeScript estricto · Tailwind CSS 4 · Supabase (Postgres, Auth, RLS) con `@supabase/ssr` · zod · Vitest · Playwright + axe · Vercel · GitHub Actions · API de bots de Telegram.
+Next.js 16 (App Router, Server Components, Server Actions, `cacheComponents`) · React 19 · TypeScript estricto · Tailwind CSS 4 · Supabase (Postgres, Auth, RLS) con `@supabase/ssr` · zod · Vitest · Playwright + axe · Vercel · GitHub Actions · API de bots de Telegram · three.js + React Three Fiber (solo en la portada, carga diferida).
 
 ## Seguridad
 
@@ -142,21 +152,23 @@ Next.js 16 (App Router, Server Components, Server Actions, `cacheComponents`) ·
 
 ## Calidad y verificación
 
-- **385 tests unitarios** (Vitest) de la lógica pura:
+- **430 tests unitarios** (Vitest) de la lógica pura:
   - fechas, zonas horarias, rachas, cambios de horario y años bisiestos;
   - el calendario mensual, los esquemas y la paginación;
-  - el bot de Telegram.
-- **308 tests E2E** (Playwright + axe):
+  - el bot de Telegram y la geometría del velódromo (encuadre en 40 proporciones de pantalla).
+- **401 tests E2E** (Playwright + axe):
   - autenticación, RLS, hábitos, días e historial;
   - estadísticas, datos de ejemplo y landing;
   - accesibilidad (WCAG), móvil a 375 px y movimiento reducido;
   - caché, PWA, cabeceras, cookies y el límite de 50 (incluida la concurrencia real);
-  - la integración con Telegram.
+  - la integración con Telegram;
+  - la portada: escenas, carga diferida del 3D, respaldo sin WebGL, marcador, contraste de cada texto e identidad visual.
 
-  **También pasan contra producción: 243 de 243.** Los otros 65 son los del webhook del bot, que necesitan el simulador local de Telegram.
+  **Contra producción se ejecutan 336.** Los otros 65 son los del webhook del bot, que necesitan el simulador local de Telegram.
 - **`npm run check`** (lint con 0 warnings, tipos, tests y build) es la puerta de Testing y del [CI](.github/workflows/ci.yml).
 - **[Keep-alive](.github/workflows/keepalive.yml)** cada 3 días: inicia sesión, lee los hábitos y la cierra, para que el proyecto gratuito de Supabase no se pause mientras se evalúa.
-- **Diseño:** revisado con las skills *impeccable* (dos críticas, cada una con dos subagentes independientes, más su detector) y *emil-design-eng*. Las conclusiones se convirtieron en las tareas T11b–T11d de [`tasks/todo.md`](tasks/todo.md), que citan su origen.
+- **Diseño:** críticas y revisión final con las skills *impeccable* (subagentes independientes y su detector, sin hallazgos) y *emil-design-eng*; cada conclusión es una tarea de [`tasks/todo.md`](tasks/todo.md) que cita su origen.
+- **Lighthouse en la portada:** accesibilidad 100 en escritorio y móvil; rendimiento 100 en escritorio y alrededor de 90 en móvil (el 3D espera a que la página se asiente o al primer scroll).
 
 ## Ejecutarlo en local
 
@@ -198,7 +210,7 @@ Los E2E de Telegram (`e2e/telegram.spec.ts`, `e2e/telegram-webhook.spec.ts` y `e
 | `npm run check` | lint + typecheck + tests unitarios + build |
 | `npm test` | tests unitarios (Vitest) |
 | `npm run e2e` | E2E en local (build + `next start` y un simulador de Telegram) |
-| `BASE_URL=https://eslabon-theta.vercel.app npm run e2e` | E2E contra producción |
+| `BASE_URL=https://inercia-habitos.vercel.app npm run e2e` | E2E contra producción |
 
 ## Decisiones y limitaciones
 
@@ -217,13 +229,15 @@ Los E2E de Telegram (`e2e/telegram.spec.ts`, `e2e/telegram-webhook.spec.ts` y `e
   - un mismo secreto sirve para el webhook y para las RPC;
   - las Actions se fijan por etiqueta y no por SHA.
 - **CSP sin `script-src`:** con Cache Components el shell estático no admite nonces.
-- **Naranja y ámbar se parecen**, porque los tonos 600/700 son los que dan el contraste mínimo.
+- **El nombre:** el de trabajo coincidía con el de otra app de hábitos publicada en Play Store, así que se cambió a Inercia en todo el proyecto, historial incluido.
+- **Teja y el rojo de «hoy» son parecidos:** la paleta la eligió el humano; la línea de hoy va separada del relleno por un filo de tiza.
 - **GitHub desactiva los workflows programados** de un repo público tras 60 días sin actividad.
 
 ## Estructura
 
 ```
 CLAUDE.md                    Orquestador
+PRODUCT.md · DESIGN.md       producto y sistema de diseño
 .claude/agents/              develop.md y testing.md (directrices D-xx)
 SPEC.md · tasks/             especificación, plan, tareas con sus criterios y la auditoría de T24
 docs/revisiones/             informes de Testing por tarea y ronda

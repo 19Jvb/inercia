@@ -338,7 +338,8 @@ anonymous.describe("T34 · 3D en escritorio con WebGL", () => {
       expect(await staticArt(page), "mientras carga el 3D se ve la ilustración estática").toBeGreaterThan(0);
 
       const html = await (await page.request.get("/")).text();
-      const initial = new Set([...html.matchAll(/static\/chunks\/[^"'\\\s]+\.js/g)].map((m) => `/_next/${m[0]}`));
+      // En Vercel los chunks van en /_next/static/immutable/chunks/; en local, en /_next/static/chunks/ (T35).
+      const initial = new Set([...html.matchAll(/static\/(?:immutable\/)?chunks\/[^"'\\\s]+\.js/g)].map((m) => `/_next/${m[0]}`));
       expect(initial.size, "el HTML inicial enlaza chunks de JS").toBeGreaterThan(0);
       expect(held.filter((url) => initial.has(new URL(url).pathname)), "chunks con three/R3F en el HTML inicial").toEqual([]);
     } finally {

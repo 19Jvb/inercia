@@ -124,7 +124,7 @@ git diff HEAD -- package.json
 ## Tests E2E (tu territorio)
 - Están en `e2e/*.spec.ts` y `playwright.config.ts`. `BASE_URL` decide contra qué se prueba.
   - **En local** (por defecto), el config arranca un build de producción (`npm run build && npm run start`, porque `next dev` no envía `private, no-store`) o reutiliza lo que ya haya en el puerto 3000. Además apunta `TELEGRAM_API_BASE` al simulador de la API de Telegram que levanta `telegram-webhook.spec.ts` en `127.0.0.1:4545`.
-  - **En producción** (`BASE_URL=https://… npm run e2e`), se ignora `telegram-webhook.spec.ts`, que hablaría con el Telegram real, así que corren 243 de 308.
+  - **En producción** (`BASE_URL=https://… npm run e2e`), se ignora `telegram-webhook.spec.ts`, que hablaría con el Telegram real, así que corren 336 de 401.
   - **Siempre con 1 worker y sin reintentos:** los archivos comparten el usuario de E2E, y el registro crea cuentas.
 - `playwright.config.ts` carga `.env.local` si existe (`process.loadEnvFile`, nativo de Node 22, sin dotenv), y no falla si no existe (CI).
 - Las credenciales salen **solo** del entorno, nunca escritas en los tests: `DEMO_EMAIL` y `DEMO_PASSWORD` (la cuenta demo, la misma que usa la app), `E2E_USER_EMAIL` y `E2E_USER_PASSWORD` (el segundo usuario para RLS), `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (para llamar directamente a la API), y para los de Telegram, `TELEGRAM_WEBHOOK_SECRET` (el `p_secret` de las RPC del bot y la cabecera del webhook), `TELEGRAM_BOT_TOKEN` y `TELEGRAM_BOT_USERNAME`.

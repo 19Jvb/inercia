@@ -146,7 +146,7 @@
 ## Fase 4: Publicación
 - [x] **T12: Repo en GitHub y despliegue en Vercel** · manual guiado
   - Heredado de T04-r3: declarar en `supabase/config.jsonc` el `site_url` de producción y `additional_redirect_urls` (producción + localhost). Antes del `config push`, repetir `config diff` y confirmar que solo hay `update` declarados y esperados. Región de las funciones de Vercel: `fra1` (Supabase está en eu-central-1).
-  - Aceptación: repo público `19Jvb/eslabon` con el CI en verde. Producción con las variables en Vercel y Deployment Protection desactivada.
+  - Aceptación: repo público `19Jvb/inercia` con el CI en verde. Producción con las variables en Vercel y Deployment Protection desactivada.
   - Verificar: `curl -sI <prod>` sin cookies → 200 (no 401 ni redirección a vercel.com), y la ventana de incógnito del humano abre la app.
 - [x] **T13: Keep-alive de Supabase** (XS) · manual: secrets de GitHub
   - Aceptación: `.github/workflows/keepalive.yml`, programado (`cron` cada 3 días) y con `workflow_dispatch`. Hace actividad REAL en la BD, la misma que un usuario: (1) login del usuario E2E con la API de Auth (`/auth/v1/token?grant_type=password`), (2) `GET /rest/v1/habits?select=id&limit=1` con su token → 200, (3) logout `scope=local`. Si cualquier paso no da el código esperado, el job FALLA (GitHub avisa al dueño por email). Secrets de GitHub (nunca en el repo): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `E2E_USER_EMAIL` y `E2E_USER_PASSWORD`. Sin imprimir ningún secreto ni token en el log (`::add-mask::` para el token). Permisos `contents: read` y `timeout-minutes`.
@@ -249,7 +249,7 @@
 - [x] **T24: Revisión de seguridad final.** Heredado de T23-r1 para la ronda de correcciones: S-1 llevar el foco al aviso o a «Tus hábitos» tras «Ese hábito ya no existe.»; S-2 `BRAND_DESCRIPTION` también en la description del layout raíz. Una auditoría independiente (agente security-auditor, solo lectura) de todo el repo: webhook, RPC del bot, Server Actions, RLS, cabeceras, secretos. Los hallazgos que se acepten se corrigen con el ciclo Develop → Testing; los que no, se documentan con su motivo.
 - [x] **T25: README final con capturas** (Orquestador): capturas reales de la landing, /app y el historial, la sección del bot (incluida la nota de que la demo es compartida: el último que la vincula se la queda), la PWA, el historial completo en «Decisiones» y las cifras de tests al día.
   - Arbitraje del Orquestador (T25-r1, F-9): la captura del chat con el bot depende del humano y pasa a T20, que sigue abierta hasta su prueba real con su propia cuenta; T25 se cierra sin ella.
-  - Verificación obligatoria tras el despliegue (de T22-r1): `BASE_URL=https://eslabon-theta.vercel.app npx playwright test e2e/history.spec.ts -g "Cache-Control|404"` (el 404 reescrito por el proxy y `private, no-store` en Vercel).
+  - Verificación obligatoria tras el despliegue (de T22-r1): `BASE_URL=https://inercia-habitos.vercel.app npx playwright test e2e/history.spec.ts -g "Cache-Control|404"` (el 404 reescrito por el proxy y `private, no-store` en Vercel).
 
 ## Fase 8: el bot hace todo lo de la web (pedido por el humano el 2026-11-28)
 > «Vamos a añadirle funciones al bot para poder hacerlo desde Telegram todo.» Paridad con la web: ver los hábitos con sus estadísticas, marcar cualquier día del historial, crear, renombrar, borrar y cargar los datos de ejemplo.
@@ -402,4 +402,16 @@
     - por debajo de `sm`, los títulos y párrafos de las escenas con escenario dejan sitio a la placa (`pr` del ancho de la placa);
     - en `lg`, la columna de la tarjeta de la escena 3 termina al menos 16 px antes de la placa.
   - **Línea de salida de verdad:** a 390 px cruza de lado a lado como una banda; en `lg` se alarga mucho más allá del grupo de botones y queda detrás del tercio inferior de la placa, que se apoya sobre ella.
-- [ ] **T35: Infraestructura con el nombre nuevo:** repo `19Jvb/inercia` (GitHub redirige el viejo), dominio de Vercel con el nombre nuevo, `site_url` y URLs de Supabase, bot nuevo de Telegram (el humano lo crea con @BotFather), despliegue, E2E contra producción, capturas nuevas y limpieza de la demo (T15a otra vez).
+- [x] **T35: Infraestructura con el nombre nuevo:** repo `19Jvb/inercia` (GitHub redirige el viejo), dominio de Vercel con el nombre nuevo, `site_url` y URLs de Supabase, bot nuevo de Telegram (el humano lo crea con @BotFather), despliegue, E2E contra producción, capturas nuevas y limpieza de la demo (T15a otra vez).
+
+- [ ] **T39: El 3D arranca casi al instante al hacer scroll** (pedido por el humano el 2026-11-30: «entro, hago scroll y al principio no anda»).
+  - **Causa:** desde T34-r2 el chunk de three/R3F no se pide hasta los 2,5 s (en idle) o el primer scroll. Si se hace scroll antes, la descarga y la evaluación empiezan en ese momento y la esfera tarda en ponerse a rodar.
+  - **Cambio:**
+    - Separar la descarga de la evaluación. El chunk se descarga en segundo plano en cuanto la página está asentada (prefetch o preload con baja prioridad, o `import()` sin montar, lo que decida Develop), pero three no se evalúa ni monta hasta los 2,5 s en idle o hasta el primer scroll.
+    - Al hacer scroll, el montaje no espera a la red.
+    - La transición desde la ilustración estática sigue sin salto, porque la escena arranca en la posición del scroll.
+  - **Aceptación:**
+    - Con la red simulada lenta (p. ej. Fast 3G), al hacer scroll a los 0,5 s el canvas aparece mucho antes que hoy (fija Testing el umbral midiendo la base).
+    - Lighthouse móvil sin regresión frente a T38, medido alternando en la misma tanda.
+    - Siguen en verde los E2E de carga diferida de T34: sin canvas en el HTML inicial, ilustración mientras carga, sin three en /login, /registro ni /app, y nada con «movimiento reducido» ni sin WebGL.
+
