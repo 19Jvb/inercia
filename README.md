@@ -156,7 +156,7 @@ Next.js 16 (App Router, Server Components, Server Actions, `cacheComponents`) ·
   - fechas, zonas horarias, rachas, cambios de horario y años bisiestos;
   - el calendario mensual, los esquemas y la paginación;
   - el bot de Telegram y la geometría del velódromo (encuadre en 40 proporciones de pantalla).
-- **401 tests E2E** (Playwright + axe):
+- **403 tests E2E** (Playwright + axe):
   - autenticación, RLS, hábitos, días e historial;
   - estadísticas, datos de ejemplo y landing;
   - accesibilidad (WCAG), móvil a 375 px y movimiento reducido;
@@ -164,11 +164,11 @@ Next.js 16 (App Router, Server Components, Server Actions, `cacheComponents`) ·
   - la integración con Telegram;
   - la portada: escenas, carga diferida del 3D, respaldo sin WebGL, marcador, contraste de cada texto e identidad visual.
 
-  **Contra producción se ejecutan 336.** Los otros 65 son los del webhook del bot, que necesitan el simulador local de Telegram.
+  **Contra producción se ejecutan 338.** Los otros 65 son los del webhook del bot, que necesitan el simulador local de Telegram.
 - **`npm run check`** (lint con 0 warnings, tipos, tests y build) es la puerta de Testing y del [CI](.github/workflows/ci.yml).
 - **[Keep-alive](.github/workflows/keepalive.yml)** cada 3 días: inicia sesión, lee los hábitos y la cierra, para que el proyecto gratuito de Supabase no se pause mientras se evalúa.
 - **Diseño:** críticas y revisión final con las skills *impeccable* (subagentes independientes y su detector, sin hallazgos) y *emil-design-eng*; cada conclusión es una tarea de [`tasks/todo.md`](tasks/todo.md) que cita su origen.
-- **Lighthouse en la portada:** accesibilidad 100 en escritorio y móvil; rendimiento 100 en escritorio y alrededor de 90 en móvil (el 3D espera a que la página se asiente o al primer scroll).
+- **Lighthouse en la portada:** accesibilidad 100 en escritorio y móvil; rendimiento 100 en escritorio y alrededor de 90 en móvil (el 3D se descarga en segundo plano cuando la página se ha pintado y se monta al primer scroll o a los 2,5 s).
 
 ## Ejecutarlo en local
 

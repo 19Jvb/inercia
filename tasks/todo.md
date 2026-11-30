@@ -404,7 +404,7 @@
   - **Línea de salida de verdad:** a 390 px cruza de lado a lado como una banda; en `lg` se alarga mucho más allá del grupo de botones y queda detrás del tercio inferior de la placa, que se apoya sobre ella.
 - [x] **T35: Infraestructura con el nombre nuevo:** repo `19Jvb/inercia` (GitHub redirige el viejo), dominio de Vercel con el nombre nuevo, `site_url` y URLs de Supabase, bot nuevo de Telegram (el humano lo crea con @BotFather), despliegue, E2E contra producción, capturas nuevas y limpieza de la demo (T15a otra vez).
 
-- [ ] **T39: El 3D arranca casi al instante al hacer scroll** (pedido por el humano el 2026-11-30: «entro, hago scroll y al principio no anda»).
+- [x] **T39: El 3D arranca casi al instante al hacer scroll** (pedido por el humano el 2026-11-30: «entro, hago scroll y al principio no anda»).
   - **Causa:** desde T34-r2 el chunk de three/R3F no se pide hasta los 2,5 s (en idle) o el primer scroll. Si se hace scroll antes, la descarga y la evaluación empiezan en ese momento y la esfera tarda en ponerse a rodar.
   - **Cambio:**
     - Separar la descarga de la evaluación. El chunk se descarga en segundo plano en cuanto la página está asentada (prefetch o preload con baja prioridad, o `import()` sin montar, lo que decida Develop), pero three no se evalúa ni monta hasta los 2,5 s en idle o hasta el primer scroll.

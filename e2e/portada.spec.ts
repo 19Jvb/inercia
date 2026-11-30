@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test as anonymous, type Page } from "@playwright/test";
+import { expect, test as anonymous, type Browser, type Page } from "@playwright/test";
 import {
   GENERIC,
   HABIT_TONES,
@@ -706,6 +706,191 @@ anonymous.describe("T34 · calidad", () => {
       expect(box!.width, `ancho de «${name}»`).toBeGreaterThanOrEqual(44);
       expect(box!.height, `alto de «${name}»`).toBeGreaterThanOrEqual(44);
     }
+    expect(errors, "errores en la consola").toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------- T39: el 3D arranca casi al instante al hacer scroll
+
+// T39 (tasks/todo.md): el chunk de three/R3F se descarga en segundo plano en cuanto la página está asentada, pero three no
+// se evalúa ni se monta hasta los 2,5 s (en idle) o el primer scroll; al hacer scroll, el montaje no espera a la red.
+//
+// Lo que fija Testing:
+// - «Asentada» = después del evento load y del pintado del LCP (la última entrada «largest-contentful-paint» que ve la
+//   página): la descarga anticipada empieza después de los dos (no compite con la carga ni retrasa el LCP; T39-r1, F-1:
+//   aquí el load llega antes que el LCP) y antes del scroll. Como el HTML inicial no puede enlazar chunks de three (T34,
+//   «carga diferida»), el aviso de descarga lo añade el cliente.
+// - «Evaluado» = el global «__THREE__» que three define al evaluarse (se espía con un setter); «montado» = un <canvas> en
+//   el documento; «listo» = el canvas se ve (opacidad efectiva > 0,5, como en T34) y ya ha dibujado (una llamada de
+//   dibujo de WebGL). Los tiempos, en ms desde el inicio de la navegación (performance.now() de la página).
+// - Los chunks de three se reconocen por contenido (THREE_JS), cargando antes / en otro contexto sin limitar.
+// - La red lenta es la «Fast 3G» de DevTools (562,5 ms de latencia, 1,44 Mbit/s de bajada) y la CPU va ×4, por CDP.
+// - Medida de la base (HEAD de T38, build de producción local, 5 repeticiones, mediana; scroll con la rueda a 1,5 s del
+//   load): listo a 2,89 s del scroll (2,87-2,92). Con la misma base y un <link rel="prefetch"> del chunk inyectado en el
+//   load (la técnica que pide la tarea, simulada sin tocar src/): 1,27 s (1,25-1,30). Umbral: 1,7 s.
+const FAST_3G = { offline: false, latency: 562.5, downloadThroughput: 180_000, uploadThroughput: 84_375 };
+const SETTLE_MS = 1500;
+const READY_AFTER_SCROLL_MS = 1700;
+const IDLE_MS = 2500;
+
+/** Apunta en window.__t (ms desde la navegación) el load, la evaluación de three, el canvas, cuándo se ve y el primer dibujo. */
+async function watchMount(page: Page) {
+  await page.addInitScript(() => {
+    const t: Record<string, number> = {};
+    (window as unknown as { __t: Record<string, number> }).__t = t;
+    let three: unknown;
+    Object.defineProperty(window, "__THREE__", {
+      configurable: true,
+      get: () => three,
+      set: (v) => {
+        three = v;
+        t.three ??= performance.now();
+      },
+    });
+    for (const ctor of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+      if (!ctor) continue;
+      const proto = ctor.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+      for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) {
+        const original = proto[name];
+        if (typeof original !== "function") continue;
+        proto[name] = function (this: unknown, ...args: unknown[]) {
+          t.draw ??= performance.now();
+          return original.apply(this, args);
+        };
+      }
+    }
+    const tick = () => {
+      const c = document.querySelector("canvas");
+      if (c) {
+        t.canvas ??= performance.now();
+        let o = 1;
+        for (let n: Element | null = c; n; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity);
+        if (o > 0.5) t.visible ??= performance.now();
+      }
+      if (t.visible === undefined) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    addEventListener("load", () => (t.load = performance.now()));
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) t.lcp = e.startTime;
+    }).observe({ type: "largest-contentful-paint", buffered: true });
+  });
+}
+
+const mountTimes = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { __t: Record<string, number> }).__t }));
+const ready = (t: Record<string, number>) => (t.visible !== undefined && t.draw !== undefined ? Math.max(t.visible, t.draw) : undefined);
+
+/** Los pathname de los chunks con three/R3F: se carga / sin limitar en otro contexto, se espera al canvas y se mira cada .js. */
+async function threeChunks(browser: Browser) {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    expect(await hasWebGL(page), "este navegador no tiene WebGL: el test no puede comprobar el canvas").toBe(true);
+    await expect.poll(async () => (await canvases(page)).length, { message: "aparece el canvas" }).toBeGreaterThan(0);
+    const urls = await page.evaluate(() => [
+      ...new Set(
+        performance
+          .getEntriesByType("resource")
+          .map((e) => new URL(e.name))
+          .filter((u) => u.origin === location.origin && u.pathname.endsWith(".js"))
+          .map((u) => u.href),
+      ),
+    ]);
+    const found: string[] = [];
+    for (const url of urls) if (THREE_JS.test(await (await page.request.get(url)).text())) found.push(new URL(url).pathname);
+    expect(found.length, "hay chunks con three/R3F en / (si no, la detección no vale)").toBeGreaterThan(0);
+    return found;
+  } finally {
+    await context.close();
+  }
+}
+
+/** La primera descarga de cada chunk según Resource Timing (ms desde la navegación); start/end null si no hay ninguna. */
+const chunkTimings = (page: Page, paths: string[]) =>
+  page.evaluate(
+    (paths) =>
+      paths.map((path) => {
+        const entries = (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter((e) => new URL(e.name).pathname === path);
+        const ends = entries.map((e) => e.responseEnd).filter((v) => v > 0);
+        return {
+          path,
+          start: entries.length ? Math.round(Math.min(...entries.map((e) => e.startTime))) : null,
+          end: ends.length ? Math.round(Math.min(...ends)) : null,
+        };
+      }),
+    paths,
+  );
+
+anonymous.describe("T39 · el 3D arranca casi al instante al hacer scroll", () => {
+  anonymous.use({ viewport: { width: 1280, height: 800 } });
+
+  anonymous("sin scroll y sin limitar la red: el chunk de three se descarga entero antes de los 2,5 s (y después del load), pero three no se evalúa ni hay canvas hasta los 2,5 s; después el canvas llega solo, sin errores", async ({ page, browser }) => {
+    const paths = await threeChunks(browser);
+    const errors = watchErrors(page);
+    await watchMount(page);
+    await page.goto("/");
+    await expect
+      .poll(async () => (await chunkTimings(page, paths)).every((c) => c.end !== null), {
+        message: "los chunks de three se descargan sin hacer scroll",
+        timeout: 10_000,
+      })
+      .toBe(true);
+    await expect.poll(async () => ready(await mountTimes(page)), { message: "sin scroll, el canvas llega solo (el camino de los 2,5 s)", timeout: 15_000 }).toBeDefined();
+    expect(await page.evaluate(() => window.scrollY), "el test no ha hecho scroll").toBe(0);
+
+    const t = await mountTimes(page);
+    const chunks = await chunkTimings(page, paths);
+    const report = `load ${Math.round(t.load)} · LCP ${Math.round(t.lcp)} · chunks ${JSON.stringify(chunks)} · three ${Math.round(t.three)} · canvas ${Math.round(t.canvas)} (ms desde la navegación)`;
+    for (const c of chunks) {
+      expect(c.end!, `${c.path}: descargado antes de los 2,5 s, sin scroll (${report})`).toBeLessThan(IDLE_MS);
+      expect(c.start!, `${c.path}: la descarga empieza con la página asentada, tras el load (${report})`).toBeGreaterThanOrEqual(t.load - 1);
+      expect(t.lcp, `hay LCP (${report})`).toBeDefined();
+      expect(c.start!, `${c.path}: la descarga empieza tras el pintado del LCP (${report})`).toBeGreaterThanOrEqual(t.lcp - 1);
+    }
+    expect(t.three, `three no se evalúa antes de los 2,5 s (${report})`).toBeGreaterThanOrEqual(IDLE_MS);
+    expect(t.canvas, `el canvas no se monta antes de los 2,5 s (${report})`).toBeGreaterThanOrEqual(IDLE_MS);
+    expect(errors, "errores en la consola").toEqual([]);
+  });
+
+  anonymous("con Fast 3G y la CPU ×4: a 1,5 s del load el chunk de three ya se está descargando pero no hay canvas ni three evaluado; tras el scroll, el canvas está listo (se ve y dibuja) en ≤ 1,7 s (la base: 2,9 s)", async ({ page, browser }) => {
+    anonymous.setTimeout(120_000);
+    const paths = await threeChunks(browser);
+    const errors = watchErrors(page);
+    await watchMount(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Network.enable");
+    await cdp.send("Network.emulateNetworkConditions", FAST_3G);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    const requested = new Set<string>();
+    page.on("request", (r) => {
+      const path = new URL(r.url()).pathname;
+      if (paths.includes(path)) requested.add(path);
+    });
+
+    await page.goto("/", { waitUntil: "load", timeout: 60_000 });
+    expect(await hasWebGL(page), "este navegador no tiene WebGL").toBe(true);
+    await page.waitForTimeout(SETTLE_MS);
+
+    const before = await mountTimes(page);
+    expect(await canvases(page), "antes del scroll (y de los 2,5 s) no hay canvas").toEqual([]);
+    expect(before.three, "antes del scroll (y de los 2,5 s) three no se ha evaluado").toBeUndefined();
+    expect.soft([...requested].sort(), "antes del scroll ya se han pedido los chunks de three (descarga en segundo plano)").toEqual([...paths].sort());
+
+    await page.mouse.move(640, 400);
+    const scrollAt = await page.evaluate(() => performance.now());
+    await page.mouse.wheel(0, 400);
+    await expect.poll(async () => ready(await mountTimes(page)), { message: "tras el scroll, el canvas se ve y dibuja", timeout: 20_000 }).toBeDefined();
+
+    const t = await mountTimes(page);
+    const chunks = await chunkTimings(page, paths);
+    const report = `load ${Math.round(t.load)} · LCP ${Math.round(t.lcp)} · scroll ${Math.round(scrollAt)} · chunks ${JSON.stringify(chunks)} · three ${Math.round(t.three)} · canvas ${Math.round(t.canvas)} · se ve ${Math.round(t.visible)} · dibuja ${Math.round(t.draw)} (ms desde la navegación)`;
+    for (const c of chunks) {
+      expect.soft(c.start!, `${c.path}: la descarga empieza antes del scroll (${report})`).toBeLessThan(scrollAt);
+      expect.soft(c.start!, `${c.path}: la descarga empieza con la página asentada, tras el load (${report})`).toBeGreaterThanOrEqual(t.load - 1);
+      expect.soft(c.start!, `${c.path}: la descarga empieza tras el pintado del LCP (${report})`).toBeGreaterThanOrEqual(t.lcp - 1);
+    }
+    expect(Math.round(ready(t)! - scrollAt), `ms del scroll al canvas listo; umbral ${READY_AFTER_SCROLL_MS} (${report})`).toBeLessThanOrEqual(READY_AFTER_SCROLL_MS);
     expect(errors, "errores en la consola").toEqual([]);
   });
 });

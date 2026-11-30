@@ -4,8 +4,10 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { lapsAt, scrollProgress } from "@/lib/velodrome";
 
-// three.js and React Three Fiber come in their own chunk, fetched only here and only when the 3D will be shown.
-const VelodromeScene = dynamic(() => import("@/app/velodrome-scene"), { ssr: false });
+// three.js and React Three Fiber come in their own chunk, fetched only here and only when the 3D will be shown: in the
+// background once the page has settled, and run only when the scene mounts.
+const fetchScene = () => import("@/app/velodrome-scene-code");
+const VelodromeScene = dynamic(() => fetchScene().then((code) => code.loadScene()), { ssr: false });
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
 
@@ -28,10 +30,40 @@ const canMove = () => !matchMedia(REDUCE).matches && hasWebGL();
 const onServer = () => false;
 
 // three.js is heavy to start, and the drawing already shows its first frame: the 3D waits for the page to settle and
-// then for an idle moment (half a second at most), or for the visitor to start scrolling.
+// then for an idle moment (half a second at most), or for the visitor to start scrolling. Its code is already on its
+// way by then (afterSettling), so a scroll does not wait for the network.
 const SETTLE_MS = 2500;
 const IDLE_MS = 500;
 const NUDGES = ["scroll", "wheel", "touchstart", "keydown"];
+const LCP = "largest-contentful-paint";
+
+// Runs once the page has settled: loaded, its largest content painted (the LCP, which the download must not delay)
+// and the main thread idle (half a second at most). Returns the cancel.
+function afterSettling(run: () => void) {
+  let cancelled = false;
+  let idle = 0;
+  let observer: PerformanceObserver | undefined;
+  const painted = new Promise<void>((resolve) => {
+    if (!PerformanceObserver.supportedEntryTypes.includes(LCP)) return resolve();
+    observer = new PerformanceObserver(() => resolve());
+    observer.observe({ type: LCP, buffered: true });
+  });
+  const loaded = new Promise<void>((resolve) => {
+    if (document.readyState === "complete") resolve();
+    else addEventListener("load", () => resolve(), { once: true });
+  });
+  void Promise.all([painted, loaded]).then(() => {
+    observer?.disconnect();
+    if (cancelled) return;
+    if ("requestIdleCallback" in window) idle = requestIdleCallback(run, { timeout: IDLE_MS });
+    else run();
+  });
+  return () => {
+    cancelled = true;
+    observer?.disconnect();
+    if (idle) cancelIdleCallback(idle);
+  };
+}
 
 // The stage behind the first four scenes: it stays on screen while they scroll over it. The drawing is there from
 // the first paint; the 3D scene loads once the page has settled and fades in over it when it has drawn its first
@@ -45,6 +77,8 @@ export function VelodromeStage({ art }: { art: ReactNode }) {
 
   useEffect(() => {
     if (!moving) return;
+    // A failed download is retried when the scene mounts, which shows the error if it fails again.
+    const cancelFetch = afterSettling(() => void fetchScene().catch(() => {}));
     const start = () => setStarted(true);
     let idle = 0;
     const timer = setTimeout(() => {
@@ -53,6 +87,7 @@ export function VelodromeStage({ art }: { art: ReactNode }) {
     }, SETTLE_MS);
     for (const nudge of NUDGES) addEventListener(nudge, start, { once: true, passive: true });
     return () => {
+      cancelFetch();
       clearTimeout(timer);
       if (idle) cancelIdleCallback(idle);
       for (const nudge of NUDGES) removeEventListener(nudge, start);
