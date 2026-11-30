@@ -391,4 +391,15 @@
     6. **El rojo de esprínter, solo de hoy:** la calle «Testing» del relevo pasa a stayers. Arbitraje: la franja de pista de la cabecera conserva su línea roja, porque es una marca de pista (la misma familia que la línea pintada de la pista y la franja de meta, que el revisor acepta) y la fija la identidad de T33.
     7. **El color de error en la paleta:** el token `aviso #9E3241` sustituye todos los `red-700`/`red-800` (≥ 4,5:1 sobre blanco y sobre tiza).
     8. **Teja frente al rojo de hoy:** no se toca la paleta que eligió el humano; un filo de tiza de 2 px separa la línea de hoy del relleno.
+- [ ] **T38: Última ronda de diseño y portada sin la escena de los agentes** (pedido por el humano el 2026-11-30, después de ver la portada en local: «haz una ronda más y ya publicamos»; «quitaría de la landing lo de los agentes, no pinta nada ahí, y el enlace al repo»).
+  - **Fuera la escena 6** («Hecha por un relevo de agentes», con el enlace al repo): la portada pasa a 6 escenas. El proceso con agentes se queda en el README y en el repo, que es donde lo leen los evaluadores.
+  - **El hueco** (puntuación «a medias» del revisor y regresión R1):
+    - Pasa a ser un agujero oscuro de la paleta: tinta `#16202E` al 85-100 %, con el canto de las dos lamas cortadas en veta. Sin el gris `#929598`.
+    - No se ve en la primera pantalla: las lamas del hueco siguen en su sitio hasta que el recorrido llega a la escena 4 (≈ 0,6) y entonces caen o desaparecen.
+    - En la ilustración estática, la pista intacta.
+  - **Madera de las superficies grandes:** lamas de 56 px que se puedan contar, alternando lama `#E8DCC6` y veta `#D6C4A4` como en la pista, con una junta de 1 px y 2-3 trazos de veta suaves por lama. El texto encima, ≥ 4,5:1.
+  - **El marcador no tapa nada:**
+    - por debajo de `sm`, los títulos y párrafos de las escenas con escenario dejan sitio a la placa (`pr` del ancho de la placa);
+    - en `lg`, la columna de la tarjeta de la escena 3 termina al menos 16 px antes de la placa.
+  - **Línea de salida de verdad:** a 390 px cruza de lado a lado como una banda; en `lg` se alarga mucho más allá del grupo de botones y queda detrás del tercio inferior de la placa, que se apoya sobre ella.
 - [ ] **T35: Infraestructura con el nombre nuevo:** repo `19Jvb/inercia` (GitHub redirige el viejo), dominio de Vercel con el nombre nuevo, `site_url` y URLs de Supabase, bot nuevo de Telegram (el humano lo crea con @BotFather), despliegue, E2E contra producción, capturas nuevas y limpieza de la demo (T15a otra vez).
