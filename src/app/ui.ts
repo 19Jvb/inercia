@@ -10,4 +10,4 @@ export const buttonBase = `inline-flex min-h-11 min-w-11 items-center justify-ce
 const buttonClass = `${buttonBase} text-sm`;
 export const primaryButton = `${buttonClass} ${primaryColors}`;
 export const secondaryButton = `${buttonClass} border border-tinta/40 bg-white text-tinta hover:bg-tiza`;
-export const inputClass = `min-h-11 w-full rounded-[3px] border border-tinta/40 bg-white px-3 text-base text-tinta aria-invalid:border-red-700 ${focusRing}`;
+export const inputClass = `min-h-11 w-full rounded-[3px] border border-tinta/40 bg-white px-3 text-base text-tinta aria-invalid:border-aviso ${focusRing}`;

@@ -71,17 +71,19 @@ export function trackPoint(at: number, u: number): Point {
 }
 
 // The ride, as (scroll progress, slats ridden): parked on the line, the first scroll sets it rolling, it lights the
-// slats one by one (scene 2), gathers speed (scene 3), brakes over a gap of unlit slats without stopping and picks up
-// again (scene 4). The days are the lit slats: the gap adds none but takes none away.
+// slats one by one round the right bend (scene 2), gathers speed (scene 3), brakes over a gap of missing slats in the
+// back straight without stopping and picks up again (scene 4). The gap is where every screen sees it from the opening
+// picture on: the back straight faces the camera, tilted towards it by the banking. The days are the lit slats: the
+// gap adds none but takes none away.
 const RIDE: [number, number][] = [
   [0, 0],
   [0.04, 0.6],
-  [0.45, 22],
-  [0.72, 66],
-  [0.9, 72],
-  [1, 80],
+  [0.45, 18],
+  [0.72, 42],
+  [0.9, 48],
+  [1, 52],
 ];
-export const GAP: [number, number] = [66, 72];
+export const GAP: [number, number] = [42, 48];
 
 export const isGap = (slat: number) => slat >= GAP[0] && slat < GAP[1];
 
@@ -94,6 +96,11 @@ export function rideAt(progress: number): { distance: number; days: number } {
   const ridden = Math.floor(distance);
   return { distance, days: Math.min(ridden, GAP[0]) + Math.max(0, ridden - GAP[1]) };
 }
+
+// The laps the scoreboard counts, one per scene: the start left behind, the slats lit, the streak run up to the gap and,
+// once the ball is past the gap at the end of the ride, the fourth. Over the gap the count stops.
+const LAPS = [0.2, 0.45, 0.72, 1];
+export const lapsAt = (progress: number) => LAPS.filter((at) => progress >= at).length;
 
 // How far the scroll has gone through a block whose top is `top` px from the viewport's (0 at its top, 1 when its
 // bottom meets the viewport's bottom).
@@ -130,7 +137,12 @@ const mix = (a: Point, b: Point, t: number): Point => ({ x: lerp(a.x, b.x, t), y
 // a 16:10 laptop), easing off on the widest screens, where the whole lap, ball and gap included, is in the picture.
 export const followFor = (aspect: number) => Math.min(1, Math.max(0, (2.2 - aspect) / 0.6));
 
-export function cameraAt(progress: number, follow = 0): Camera {
+// On tall screens the paragraph of scene 4 takes the middle of the screen: from the end of the streak the camera looks
+// up (`low`, from 0 to 1) and leaves only the back straight, with the ball and the gap, along the bottom edge.
+const LOOK_UP = 3.6;
+export const lowFor = (aspect: number) => Math.min(1, Math.max(0, (1.2 - aspect) / 0.3));
+
+export function cameraAt(progress: number, follow = 0, low = 0): Camera {
   const p = Math.min(1, Math.max(0, progress));
   const i = Math.max(1, SHOTS.findIndex(([at]) => at >= p));
   const [p0, a] = SHOTS[i - 1];
@@ -138,11 +150,12 @@ export function cameraAt(progress: number, follow = 0): Camera {
   const t = smoothstep(p0, p1, p);
   const eye = mix(a.eye, b.eye, t);
   const target = mix(a.target, b.target, t);
-  // Following keeps the ball as far from the middle of the picture as it is at the start,
-  // so at the start it changes nothing.
-  const ball = trackPoint(rideAt(p).distance * slatPitch, BALL.lane).x;
+  // Following keeps the ball as far from the middle of the picture as it is at the start, so at the start it changes
+  // nothing; past the gap the camera stays on it and lets the ball roll on.
+  const ball = trackPoint(Math.min(rideAt(p).distance, GAP[1]) * slatPitch, BALL.lane).x;
   const pan = follow * (ball - (trackPoint(0, BALL.lane).x - SHOTS[0][1].target.x) - target.x);
-  return { eye: { ...eye, x: eye.x + pan }, target: { ...target, x: target.x + pan } };
+  const up = low * LOOK_UP * smoothstep(0.68, 0.78, p);
+  return { eye: { ...eye, x: eye.x + pan }, target: { ...target, x: target.x + pan, y: target.y + up } };
 }
 
 // Where a point lands in a viewBox `aspect * height` wide and `height` tall, seen by a perspective camera with a
@@ -237,11 +250,23 @@ const apron = (at: number, u: number): Point => {
 // `ground`: flat on the floor, under the wood.
 export type Strip = { color: string; samples: number; a: (t: number) => Point; b: (t: number) => Point; ground?: true };
 
+// The lines run round the lap from one end of the gap to the other: over the gap there are no slats to paint on.
+const GAP_FROM = GAP[0] * slatPitch;
+const GAP_TO = GAP[1] * slatPitch;
+const painted = (t: number) => GAP_TO + t * (trackLength - (GAP_TO - GAP_FROM));
 const lap = (u0: number, u1: number, color: string): Strip => ({
   color,
   samples: 180,
-  a: (t) => lifted(t * trackLength, u0, PAINT_LIFT),
-  b: (t) => lifted(t * trackLength, u1, PAINT_LIFT),
+  a: (t) => lifted(painted(t), u0, PAINT_LIFT),
+  b: (t) => lifted(painted(t), u1, PAINT_LIFT),
+});
+
+// The floor of the gap, as deep as a slat: the 3D leaves out the gap's slats and shows this, in translucent ink.
+export const gapPit = (): Strip => ({
+  color: PAINT.tinta,
+  samples: 12,
+  a: (t) => lifted(GAP_FROM + t * (GAP_TO - GAP_FROM), 0, -SLAT.thickness),
+  b: (t) => lifted(GAP_FROM + t * (GAP_TO - GAP_FROM), TRACK.width, -SLAT.thickness),
 });
 
 // What is painted on the track, as strips between two edges (t from 0 to 1 along each): the blue band on the apron,

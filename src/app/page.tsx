@@ -13,18 +13,19 @@ export const metadata: Metadata = { title: { absolute: "Inercia · Lo difícil e
 
 const REPO = "https://github.com/19Jvb/eslabon";
 
-// The relay: each agent's lane, painted with one of the track's lines.
+// The relay: each agent's lane, painted with one of the track's lines (not the sprinter's red: that one is today's).
 const lanes = [
   { name: "Orquestador", text: "Reparte las tareas, arbitra las dudas y hace los commits.", line: "bg-pista-azul" },
   { name: "Develop", text: "Programa cada tarea con los tests primero.", line: "bg-tinta" },
   {
     name: "Testing",
     text: "Fija las directrices, escribe los tests de aceptación y devuelve los fallos hasta que todo pasa.",
-    line: "bg-esprinter",
+    line: "bg-stayers",
   },
 ];
 
-const demoClass = `${primaryColors} min-h-14 px-6 text-lg`;
+// «Probar con la cuenta demo» as the starting plate: in the scoreboard's numerals, tall, on the ink.
+const demoClass = `${primaryColors} min-h-16 px-6 font-display text-2xl tracking-wide`;
 const sceneTitle = "text-5xl leading-[0.9] font-bold text-balance text-tinta sm:text-7xl";
 const sceneText = "mt-4 max-w-md text-lg text-pretty text-secundario";
 const column = "px-5 sm:px-10 lg:px-16";
@@ -55,7 +56,7 @@ export default function Home() {
               15 % of the screen height right of the middle (velodrome.ts, first camera shot). */}
           <div className="mt-6 flex flex-col gap-3 sm:mt-auto sm:flex-row sm:items-start sm:pt-10 lg:absolute lg:top-[87svh] lg:left-[calc(50%+15svh)] lg:-translate-x-1/2 lg:pt-0">
             <div className="sm:w-80">
-              <DemoButton className={demoClass} />
+              <DemoButton className={demoClass} startLine />
             </div>
             <div className="grid grid-cols-2 gap-3 sm:flex">
               <Link href="/login" className={`${buttonBase} min-h-14 border border-tinta bg-white px-6 text-tinta hover:bg-tiza`}>
@@ -89,7 +90,7 @@ export default function Home() {
             <p className="text-halo mt-6 text-sm font-semibold text-tinta">Una tarjeta con datos de ejemplo, como la verás en la app.</p>
           </div>
           {/* On a phone the card waits high on the screen while the ball gathers speed on the track below it. */}
-          <ProductPreview className="reveal-rise sticky top-28 w-full max-w-md self-start lg:static lg:mt-4 lg:w-auto" />
+          <ProductPreview className="reveal-rise sticky top-28 w-full sm:top-44 max-w-md self-start lg:static lg:mt-4 lg:w-auto" />
         </section>
 
         <section className={`relative min-h-[150svh] pt-[16svh] ${column}`}>
@@ -122,7 +123,7 @@ export default function Home() {
         <p className={sceneText}>
           Tres agentes se pasan el testigo en cada tarea, y cada revisión queda escrita en el repo, ronda a ronda.
         </p>
-        <ol className="mt-12 bg-lama">
+        <ol className="mt-12 madera">
           {lanes.map((lane, i) => (
             <li
               key={lane.name}
@@ -152,7 +153,7 @@ export default function Home() {
       </section>
 
       <section className={`relative pb-24 ${column}`}>
-        <div aria-hidden="true" className="relative -mx-5 mb-16 h-20 overflow-hidden bg-lama sm:-mx-10 lg:-mx-16">
+        <div aria-hidden="true" className="relative -mx-5 mb-16 h-20 overflow-hidden madera sm:-mx-10 lg:-mx-16">
           <span className="absolute inset-x-0 top-3 h-[3px] bg-pista-azul" />
           <span className="absolute inset-x-0 bottom-11 h-[3px] bg-esprinter" />
           <span className="absolute inset-x-0 bottom-6 h-[3px] bg-tinta" />

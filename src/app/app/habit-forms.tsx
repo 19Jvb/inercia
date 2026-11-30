@@ -36,7 +36,8 @@ function focusHeading() {
   document.getElementById(HABITS_HEADING_ID)?.focus();
 }
 
-const dangerButton = `${buttonBase} text-sm bg-red-700 text-white hover:bg-red-800`;
+// Outlined, so that the aviso of the error does not fill a button with the Granate of a habit.
+const dangerButton = `${buttonBase} text-sm border border-aviso bg-white text-aviso hover:bg-aviso hover:text-white`;
 const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-[3px] border border-tinta/40 bg-white text-tinta hover:bg-tiza ${pressable} ${focusRing}`;
 
 export type Habit = { id: string; name: string; color: string };
@@ -70,7 +71,7 @@ const TrashIcon = () => (
 export function ErrorMessage({ id, error }: { id: string; error: string | null }) {
   if (!error) return null;
   return (
-    <p id={id} role="alert" className="text-sm font-medium text-red-700">
+    <p id={id} role="alert" className="text-sm font-medium text-aviso">
       {error}
     </p>
   );

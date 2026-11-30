@@ -9,7 +9,8 @@
  * The velodrome, a closed palette with no gradients («Azul noche»): the off-white ground, the pine slats (and their
  * grain), the night-blue ink (text, the header and scoreboard plates and the main button, with tiza text on it), the
  * blue band, the light blue stayers' line and the red sprinter line, kept for today only. Secondary text is a grey of
- * the ink, and a light one on it. Each habit colour is one tone of the same lightness that carries white text.
+ * the ink, and a light one on it. Errors go in aviso, the garnet of the habits (≥ 4.5:1 on white and on tiza). Each
+ * habit colour is one tone of the same lightness that carries white text.
  * A strong ease-out for every motion (Tailwind's `ease-out` reads it): fast start, soft landing.
  */
 @theme {
@@ -22,6 +23,7 @@
   --color-esprinter: #c2452e;
   --color-secundario: #4f5866;
   --color-sobre-tinta: #c9d2de;
+  --color-aviso: #9e3241;
   --color-habit-red: #9e3241;
   --color-habit-orange: #b0442f;
   --color-habit-amber: #8c6414;
@@ -56,6 +58,16 @@
   input {
     caret-color: var(--color-pista-azul);
   }
+}
+
+/*
+ * Pine slats, side by side, for the big wood surfaces of the landing (the relay, the Telegram panel and the finish
+ * strip): lama with a veta seam between slats and the grain running along them. Drawn in code, nothing downloaded.
+ * The lama is what shows most, so the text on top keeps its contrast.
+ */
+@utility madera {
+  background-color: var(--color-lama);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='220'%3E%3Crect x='54' width='2' height='220' fill='%23d6c4a4'/%3E%3Cg fill='none' stroke-width='1'%3E%3Cpath d='M14 0C17 70 11 150 14 220' stroke='%23d6c4a4'/%3E%3Cpath d='M31 0C28 60 34 140 31 220' stroke='%23d6c4a4'/%3E%3Cpath d='M43 0C45 80 40 160 43 220' stroke='%23a69b86' stroke-opacity='.25'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 /*

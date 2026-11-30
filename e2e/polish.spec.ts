@@ -76,7 +76,10 @@ anonymous.describe("T11 · páginas públicas", () => {
         expect(await families(h), `font-family del encabezado «${await h.textContent()}»`).toContain("bigshoulders");
       }
       expect(await families(page.locator("body")), "font-family del texto (body)").toContain("archivo");
-      expect(await families(page.getByRole("button").first()), "font-family de un botón").toContain("archivo");
+      // T37 (punto 5, arbitraje de T37-r1): en / el primer botón es la placa de salida, en Big Shoulders (remate.spec);
+      // el control de lectura que se mira allí es «Entrar», el control con aspecto de botón que la acompaña.
+      const control = path === "/" ? page.getByRole("link", { name: "Entrar", exact: true }) : page.getByRole("button").first();
+      expect(await families(control), "font-family de un control").toContain("archivo");
       const { loaded, declared } = await page.evaluate(async () => {
         await document.fonts.ready;
         const name = (f: FontFace) => f.family.toLowerCase().replace(/[^a-z]/g, "");

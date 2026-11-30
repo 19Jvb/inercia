@@ -61,7 +61,7 @@ export function AuthForm({ mode }: { mode: "login" | "registro" }) {
           )}
         </div>
         {state && (
-          <p id="form-error" role="alert" className="text-sm font-medium text-red-700">
+          <p id="form-error" role="alert" className="text-sm font-medium text-aviso">
             {state.error}
           </p>
         )}

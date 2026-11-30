@@ -37,6 +37,8 @@ import {
 // - El canvas: aria-hidden, dentro de <main> y en la primera pantalla. Con movimiento reducido o sin WebGL, ninguno.
 // - El marcador: el único elemento con el atributo `data-marcador`, cuyo texto son solo cifras, en Big Shoulders con
 //   tabular-nums y aria-hidden (es parte de la animación: un número que cambia con el scroll no es contenido).
+//   T37: cuenta vueltas (de 0 a 4) y, con movimiento reducido, también cambia con el scroll, sin animación; la etiqueta
+//   «vuelta(s)» y el resto del contrato del marcador están en remate.spec.ts.
 // - three/R3F se reconocen por contenido, no por nombre de chunk: el global «__THREE__» de three y los mensajes «R3F: …»
 //   de React Three Fiber son literales que sobreviven a la minificación (comprobado en three 0.187 y R3F 9.8).
 // - WebGL en headless: Chromium usa SwiftShader con --enable-unsafe-swiftshader (playwright.config.ts). Cada test de 3D
@@ -421,7 +423,7 @@ anonymous.describe("T34 · respaldo sin 3D", () => {
     expect(errors, "errores en la consola").toEqual([]);
   });
 
-  anonymous("con movimiento reducido: la ilustración, ningún canvas, nada se desplaza ni escala (tampoco lo ligado al scroll), el marcador no cambia y sin errores", async ({ page }) => {
+  anonymous("con movimiento reducido: la ilustración, ningún canvas, nada se desplaza ni escala (tampoco lo ligado al scroll), el marcador sigue el scroll (T37) y sin errores", async ({ page }) => {
     const errors = watchErrors(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
@@ -431,7 +433,10 @@ anonymous.describe("T34 · respaldo sin 3D", () => {
 
     const values = await marcadorAlongScenes(page);
     expect(values.every((v) => /^\d+$/.test(v)), `el marcador enseña cifras: ${values.join(", ")}`).toBe(true);
-    expect(new Set(values).size, `con reduce el marcador no cambia: ${values.join(", ")}`).toBe(1);
+    // T37 (triaje, punto 3): con movimiento reducido el valor también se actualiza con el scroll, sin animación.
+    const numbers = values.map(Number);
+    expect(numbers.every((n, i) => i === 0 || n >= numbers[i - 1]), `con reduce, al bajar el marcador no baja: ${values.join(", ")}`).toBe(true);
+    expect(numbers.at(-1)!, `con reduce, al llegar a la escena 4 el marcador ha subido: ${values.join(", ")}`).toBeGreaterThan(numbers[0]);
 
     await scrollThrough(page);
     expect(await canvases(page), "con movimiento reducido no hay canvas").toEqual([]);

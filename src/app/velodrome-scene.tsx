@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   BoxGeometry,
   BufferGeometry,
+  CanvasTexture,
   Color,
   DoubleSide,
   Float32BufferAttribute,
@@ -12,6 +13,7 @@ import {
   Matrix4,
   type Mesh,
   Quaternion,
+  SRGBColorSpace,
   Vector3,
 } from "three";
 import {
@@ -24,7 +26,9 @@ import {
   cameraAt,
   followFor,
   frameFor,
+  gapPit,
   isGap,
+  lowFor,
   paintedStrips,
   rideAt,
   slatPitch,
@@ -33,6 +37,7 @@ import {
   trackFrame,
   trackPoint,
   type Point,
+  type Strip,
 } from "@/lib/velodrome";
 
 type Props = { progress: () => number; onReady: () => void };
@@ -59,38 +64,75 @@ export default function VelodromeScene({ progress, onReady }: Props) {
 const vector = ({ x, y, z }: Point) => new Vector3(x, y, z);
 const WOOD = Array.from({ length: TRACK.slats }, (_, i) => new Color(slatWood(i)));
 const LIT = new Color(PAINT.marcada);
+// The varnish: a soft sheen where the sun catches the slats.
+const VARNISH = new Color("#4a4236");
 // The paint and the ball's shadow lie a hair over the wood: pulled towards the camera in the depth test so they never
 // flicker through it.
 const OVER_WOOD = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 // How fast the ride catches up with the scroll (per second): the ball keeps a little inertia.
 const CATCH_UP = 5;
 
-// One geometry per paint: each strip of paintedStrips() as a band of triangles.
-function paintGeometries() {
-  const byColor = new Map<string, { positions: number[]; indices: number[] }>();
-  for (const { color, samples, a, b } of paintedStrips()) {
-    const geometry = byColor.get(color) ?? { positions: [], indices: [] };
-    const base = geometry.positions.length / 3;
+// Strips (see paintedStrips) as one band of triangles.
+function stripGeometry(strips: Strip[]) {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (const { samples, a, b } of strips) {
+    const base = positions.length / 3;
     for (let i = 0; i <= samples; i++) {
-      for (const p of [a(i / samples), b(i / samples)]) geometry.positions.push(p.x, p.y, p.z);
+      for (const p of [a(i / samples), b(i / samples)]) positions.push(p.x, p.y, p.z);
       if (i < samples) {
         const k = base + i * 2;
-        geometry.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+        indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
       }
     }
-    byColor.set(color, geometry);
   }
-  return [...byColor].map(([color, { positions, indices }]) => {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-    geometry.setIndex(indices);
-    return { color, geometry };
-  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  return geometry;
 }
 
-// Each slat as a box laid across the track, along the direction of travel and tilted by the banking.
+// One geometry per paint.
+function paintGeometries() {
+  const byColor = new Map<string, Strip[]>();
+  for (const strip of paintedStrips()) byColor.set(strip.color, [...(byColor.get(strip.color) ?? []), strip]);
+  return [...byColor].map(([color, strips]) => ({ color, geometry: stripGeometry(strips) }));
+}
+
+// The pine's grain, drawn in code (no image is downloaded): fine streaks along the slat, on white, so that the slat's
+// own colour (lama, veta or lit) shows through. The varnish is the material's sheen.
+function grainTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < 12; i++) {
+      const x0 = ((i + 0.5) * canvas.width) / 12;
+      ctx.strokeStyle = `rgba(96, 70, 36, ${0.12 + 0.06 * (i % 3)})`;
+      ctx.lineWidth = 0.8 + 0.5 * ((i * 5) % 3);
+      ctx.beginPath();
+      for (let y = 0; y <= canvas.height; y += 8) {
+        const x = x0 + 1.6 * Math.sin(y / 37 + i) + 0.7 * Math.sin(y / 11 + i * 2);
+        if (y === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+// Each slat as a box laid across the track, along the direction of travel and tilted by the banking. The gap's slats
+// are missing.
+const MISSING = new Matrix4().makeScale(0, 0, 0);
 function slatMatrices() {
   return Array.from({ length: TRACK.slats }, (_, i) => {
+    if (isGap(i)) return MISSING;
     const at = (i + 0.5) * slatPitch;
     const { tx, tz, nx, nz, bank } = trackFrame(at);
     const along = new Vector3(tx, 0, tz);
@@ -109,6 +151,8 @@ function Ride({ progress, onReady }: Props) {
   const ball = useRef<Mesh>(null);
   const shadow = useRef<Mesh>(null);
   const paints = useMemo(() => paintGeometries(), []);
+  const pit = useMemo(() => stripGeometry([gapPit()]), []);
+  const grain = useMemo(() => grainTexture(), []);
   const box = useMemo(() => new BoxGeometry(1, 1, 1), []);
   const ride = useRef({ shown: -1, lit: -1, rolled: 0, visible: true, ready: false });
   const invalidate = useThree((state) => state.invalidate);
@@ -175,7 +219,7 @@ function Ride({ progress, onReady }: Props) {
     }
 
     const aspect = size.width / size.height;
-    const { eye, target: look } = cameraAt(state.shown, followFor(aspect));
+    const { eye, target: look } = cameraAt(state.shown, followFor(aspect), lowFor(aspect));
     const { fov, shift } = frameFor(aspect);
     if ("fov" in camera) {
       camera.fov = fov;
@@ -195,8 +239,11 @@ function Ride({ progress, onReady }: Props) {
   return (
     <>
       <instancedMesh ref={slats} args={[box, undefined, TRACK.slats]} frustumCulled={false}>
-        <meshLambertMaterial />
+        <meshPhongMaterial map={grain} specular={VARNISH} shininess={24} />
       </instancedMesh>
+      <mesh geometry={pit}>
+        <meshBasicMaterial color={PAINT.tinta} transparent opacity={0.45} depthWrite={false} side={DoubleSide} />
+      </mesh>
       {paints.map(({ color, geometry }) => (
         <mesh key={color} geometry={geometry}>
           <meshBasicMaterial color={color} side={DoubleSide} {...OVER_WOOD} />

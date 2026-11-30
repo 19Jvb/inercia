@@ -50,7 +50,7 @@ async function HabitList() {
 
   if (error || !checkIns) {
     return (
-      <p role="alert" className="font-medium text-red-700">
+      <p role="alert" className="font-medium text-aviso">
         No se pudieron cargar tus hábitos. Recarga la página para intentarlo de nuevo.
       </p>
     );
@@ -104,7 +104,7 @@ async function TelegramStatus({ bot }: { bot: string }) {
   const { data: link, error } = await supabase.from("telegram_links").select("user_id, linked_at").maybeSingle();
   if (error) {
     return (
-      <p role="alert" className="mt-2 font-medium text-red-700">
+      <p role="alert" className="mt-2 font-medium text-aviso">
         No se pudo comprobar la vinculación con Telegram. Recarga la página para intentarlo de nuevo.
       </p>
     );

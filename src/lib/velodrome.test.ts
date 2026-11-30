@@ -16,7 +16,10 @@ import {
   bankAt,
   cameraAt,
   frameFor,
+  gapPit,
   isGap,
+  lapsAt,
+  lowFor,
   project,
   rideAt,
   scrollProgress,
@@ -77,6 +80,35 @@ describe("rideAt", () => {
     expect(rideAt(-1)).toEqual(rideAt(0));
     expect(rideAt(2)).toEqual(rideAt(1));
     expect(rideAt(1).distance).toBeLessThanOrEqual(TRACK.slats);
+  });
+});
+
+describe("lapsAt", () => {
+  it("0 vueltas en la salida y 4 al final del recorrido", () => {
+    expect(lapsAt(0)).toBe(0);
+    expect(lapsAt(1)).toBe(4);
+    expect(lapsAt(2)).toBe(4);
+  });
+
+  it("vueltas enteras de 0 a 4 que nunca bajan al bajar", () => {
+    let last = 0;
+    for (const p of steps(400)) {
+      const laps = lapsAt(p);
+      expect(Number.isInteger(laps)).toBe(true);
+      expect(laps).toBeGreaterThanOrEqual(last);
+      expect(laps).toBeLessThanOrEqual(4);
+      last = laps;
+    }
+  });
+
+  it("una vuelta por escena: 1 al dejar la salida, 2 con las lamas pintadas y 3 al llegar al hueco", () => {
+    expect(lapsAt(0.3)).toBe(1);
+    expect(lapsAt(0.6)).toBe(2);
+    expect(lapsAt(0.75)).toBe(3);
+  });
+
+  it("en el hueco el marcador se detiene: las mismas vueltas de la frenada a antes del final", () => {
+    expect(lapsAt(0.95)).toBe(lapsAt(0.73));
   });
 });
 
@@ -199,6 +231,28 @@ describe("paintedStrips", () => {
   });
 });
 
+describe("el hueco en la pista", () => {
+  const middle = ((GAP[0] + GAP[1]) / 2) * slatPitch;
+  const half = ((GAP[1] - GAP[0]) / 2) * slatPitch;
+
+  it("las líneas de las lamas no se pintan sobre él (la banda azul del suelo y la barandilla, sí)", () => {
+    const laps = paintedStrips().filter((s) => !s.ground && s.color !== PAINT.tinta);
+    expect(laps.length).toBe(2);
+    for (const { a, samples } of laps) {
+      for (const t of steps(samples)) {
+        expect(close(a(t), trackPoint(middle, TRACK.width / 2))).toBeGreaterThan(half * 0.95);
+      }
+    }
+  });
+
+  it("su suelo cubre el hueco de lado a lado, por debajo de las lamas", () => {
+    const pit = gapPit();
+    expect(close(pit.a(0), trackPoint(GAP[0] * slatPitch, 0))).toBeLessThan(0.1);
+    expect(close(pit.b(1), trackPoint(GAP[1] * slatPitch, TRACK.width))).toBeLessThan(0.1);
+    expect(pit.a(0.5).y).toBeLessThan(trackPoint(middle, 0).y);
+  });
+});
+
 describe("trackFrame", () => {
   it("la dirección de la marcha es la de la pista al avanzar (también en las curvas)", () => {
     for (const at of [0, 6, 10, 20, 30, 40]) {
@@ -208,6 +262,73 @@ describe("trackFrame", () => {
       expect(tx).toBeCloseTo((b.x - a.x) / 0.001, 3);
       expect(tz).toBeCloseTo((b.z - a.z) / 0.001, 3);
     }
+  });
+});
+
+describe("el hueco en el dibujo estático", () => {
+  it("se ve también en móvil: sus lamas caen dentro del marco de REF_ASPECT, el que se ve en una pantalla estrecha", () => {
+    const camera = cameraAt(0);
+    for (let slat = GAP[0]; slat <= GAP[1]; slat++) {
+      for (const u of [0, TRACK.width]) {
+        const { x, y } = project(trackPoint(slat * slatPitch, u), camera, FOV, REF_ASPECT, 100);
+        expect(x, `lama ${slat}`).toBeGreaterThan(4);
+        expect(x, `lama ${slat}`).toBeLessThan(REF_ASPECT * 100 - 4);
+        expect(y, `lama ${slat}`).toBeGreaterThan(5);
+        expect(y, `lama ${slat}`).toBeLessThan(95);
+      }
+    }
+  });
+});
+
+describe("en pantallas altas, el párrafo de la escena 4 se lee sobre la tiza", () => {
+  // Dónde cae un punto en la pantalla (en % del ancho y del alto), con el encuadre que usa la escena 3D.
+  const onScreen = (point: { x: number; y: number; z: number }, p: number, aspect: number) => {
+    const { fov, shift } = frameFor(aspect);
+    const { x, y } = project(point, cameraAt(p, followFor(aspect), lowFor(aspect)), fov, aspect, 100);
+    return { x: x / aspect, y: y + shift * 100 };
+  };
+  const inward = (at: number, u: number) => {
+    const p = trackPoint(at, 0);
+    const { nx, nz } = trackFrame(at);
+    return { x: p.x + nx * u, y: 0, z: p.z + nz * u };
+  };
+  // La pista: las esquinas de cada lama, la barandilla y el borde de la banda azul.
+  const track = Array.from({ length: TRACK.slats * 2 }, (_, i) => (i / 2) * slatPitch).flatMap((at) => [
+    trackPoint(at, 0),
+    trackPoint(at, TRACK.width),
+    { ...trackPoint(at, TRACK.width), y: trackPoint(at, TRACK.width).y + 0.06 },
+    inward(at, -0.5),
+  ]);
+  const gap = trackPoint(((GAP[0] + GAP[1]) / 2) * slatPitch, TRACK.width / 2);
+
+  for (const [w, h] of [
+    [390, 844],
+    [375, 812],
+    [768, 1024],
+  ]) {
+    // El párrafo sube por la pantalla al bajar: al 75 % de la pantalla con p ≈ 0,78, al 50 % con p ≈ 0,84 y al 25 % con
+    // p ≈ 0,9 (en estas pantallas, por debajo de lg). La pista que se ve tiene que quedar por debajo de su borde inferior.
+    const below = (p: number) => (p <= 0.8 ? 84 : p <= 0.86 ? 60 : 36);
+    it(`a ${w}×${h}, mientras se lee el párrafo la pista que se ve queda por debajo de él, con la esfera y el hueco en pantalla`, () => {
+      const aspect = w / h;
+      const bad: string[] = [];
+      for (const p of steps(100).filter((p) => p >= 0.77)) {
+        const high = track.map((point) => onScreen(point, p, aspect)).filter(({ x, y }) => x >= 0 && x <= 100 && y < below(p));
+        if (high.length) bad.push(`p=${p}: ${high.length} puntos por encima del ${below(p)} % (el más alto, al ${Math.min(...high.map((q) => q.y)).toFixed(1)} %)`);
+        const ground = trackPoint(rideAt(p).distance * slatPitch, BALL.lane);
+        const ball = onScreen({ ...ground, y: ground.y + BALL.radius }, p, aspect);
+        if (ball.x < 3 || ball.x > 97 || ball.y > 97) bad.push(`p=${p}: la esfera fuera (${ball.x.toFixed(1)}, ${ball.y.toFixed(1)})`);
+        const hole = onScreen(gap, p, aspect);
+        if (hole.x < 3 || hole.x > 97 || hole.y > 97) bad.push(`p=${p}: el hueco fuera (${hole.x.toFixed(1)}, ${hole.y.toFixed(1)})`);
+      }
+      expect(bad).toEqual([]);
+    });
+  }
+
+  it("en pantallas anchas la cámara no cambia (y en la salida, en ninguna)", () => {
+    expect(lowFor(1440 / 900)).toBe(0);
+    expect(lowFor(390 / 844)).toBe(1);
+    expect(cameraAt(0, 1, 1)).toEqual(cameraAt(0));
   });
 });
 
@@ -226,7 +347,7 @@ describe("en móvil, la cámara sigue a la esfera", () => {
     it(`a ${w}×${h} la esfera está en el encuadre durante todo el recorrido de las escenas 1 a 4`, () => {
       const follow = followFor(w / h);
       for (const p of steps(200)) {
-        const { x, y } = project(ballAt(p), cameraAt(p, follow), FOV, REF_ASPECT, 100);
+        const { x, y } = project(ballAt(p), cameraAt(p, follow, lowFor(w / h)), FOV, REF_ASPECT, 100);
         expect(x, `p=${p}`).toBeGreaterThan(8);
         expect(x, `p=${p}`).toBeLessThan(REF_ASPECT * 100 - 8);
         expect(y, `p=${p}`).toBeGreaterThan(35);
@@ -248,7 +369,7 @@ describe("en cualquier pantalla se ve la esfera y, en el frenazo, el hueco", () 
   // estrechas, el marco de REF_ASPECT entero, pegado abajo.
   const inFrame = (point: { x: number; y: number; z: number }, p: number, aspect: number, margin: number) => {
     const visible = Math.max(aspect, REF_ASPECT);
-    const { x, y } = project(point, cameraAt(p, followFor(aspect)), FOV, visible, 100);
+    const { x, y } = project(point, cameraAt(p, followFor(aspect), lowFor(aspect)), FOV, visible, 100);
     return x > margin && x < visible * 100 - margin && y > margin && y < 100 - margin;
   };
   const ballAt = (p: number) => {

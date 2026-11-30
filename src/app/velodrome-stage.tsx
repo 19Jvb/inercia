@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { rideAt, scrollProgress } from "@/lib/velodrome";
+import { lapsAt, scrollProgress } from "@/lib/velodrome";
 
 // three.js and React Three Fiber come in their own chunk, fetched only here and only when the 3D will be shown.
 const VelodromeScene = dynamic(() => import("@/app/velodrome-scene"), { ssr: false });
@@ -67,36 +67,40 @@ export function VelodromeStage({ art }: { art: ReactNode }) {
   }, []);
 
   return (
-    <div className="pointer-events-none absolute inset-0">
-      <div ref={stage} className="sticky top-0 h-svh overflow-hidden">
-        <div
-          aria-hidden="true"
-          data-ready={ready || undefined}
-          className="absolute inset-0 [&_canvas]:opacity-0 [&_canvas]:transition-opacity [&_canvas]:duration-300 [&_canvas]:ease-out data-ready:[&_canvas]:opacity-100"
-        >
-          {art}
-          {moving && started && (
-            <div className="absolute inset-0">
-              <VelodromeScene progress={progress} onReady={onReady} />
-            </div>
-          )}
+    <>
+      <div className="pointer-events-none absolute inset-0">
+        <div ref={stage} className="sticky top-0 h-svh overflow-hidden">
+          <div
+            aria-hidden="true"
+            data-ready={ready || undefined}
+            className="absolute inset-0 [&_canvas]:opacity-0 [&_canvas]:transition-opacity [&_canvas]:duration-300 [&_canvas]:ease-out data-ready:[&_canvas]:opacity-100"
+          >
+            {art}
+            {moving && started && (
+              <div className="absolute inset-0">
+                <VelodromeScene progress={progress} onReady={onReady} />
+              </div>
+            )}
+          </div>
         </div>
+      </div>
+      {/* The lap board rides over the text of the scenes, which scrolls under it. */}
+      <div className="pointer-events-none absolute inset-0 z-10">
         <Scoreboard progress={progress} />
       </div>
-    </div>
+    </>
   );
 }
 
-// The lap board: the days the ball has lit, counted from the scroll (still with reduced motion).
+// The lap board: one lap per scene, counted from the scroll (also with reduced motion: the number changes, nothing moves).
 function Scoreboard({ progress }: { progress: () => number }) {
-  const [days, setDays] = useState(0);
+  const [laps, setLaps] = useState(0);
 
   useEffect(() => {
-    if (matchMedia(REDUCE).matches) return;
     let frame = 0;
     const count = () => {
       frame = 0;
-      setDays(rideAt(progress()).days);
+      setLaps(lapsAt(progress()));
     };
     const onScroll = () => {
       frame ||= requestAnimationFrame(count);
@@ -112,12 +116,12 @@ function Scoreboard({ progress }: { progress: () => number }) {
   return (
     <div
       aria-hidden="true"
-      className="absolute top-5 right-5 flex flex-col items-end bg-tinta px-3 pt-1.5 pb-2 text-tiza sm:top-8 sm:right-10 sm:px-4"
+      className="sticky top-3 mt-3 mr-3 ml-auto flex w-fit flex-col items-end bg-tinta px-2.5 pt-1 pb-1.5 text-tiza sm:top-8 sm:mt-8 sm:mr-10 sm:px-4 sm:pt-1.5 sm:pb-2"
     >
-      <span data-marcador className="min-w-[3ch] text-right font-display text-5xl leading-none font-bold tabular-nums sm:text-7xl">
-        {days}
-      </span>
-      <span className="text-xs font-semibold tracking-wide">días</span>
+      <span data-marcador className="min-w-[2ch] text-right font-display text-4xl leading-none font-bold tabular-nums sm:text-7xl">
+        {laps}
+      </span>{" "}
+      <span className="text-[11px] font-semibold tracking-wide sm:text-xs">{laps === 1 ? "vuelta" : "vueltas"}</span>
     </div>
   );
 }

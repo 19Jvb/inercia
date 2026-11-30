@@ -81,7 +81,7 @@ export default async function HistoryPage({ params, searchParams }: Props) {
       ) : habit === null && !failed ? (
         <HabitGone />
       ) : (
-        <p role="alert" className="font-medium text-red-700">
+        <p role="alert" className="font-medium text-aviso">
           No se pudo cargar el historial. Recarga la página para intentarlo de nuevo.
         </p>
       )}

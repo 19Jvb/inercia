@@ -12,7 +12,7 @@ const COLUMNS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 7:
 
 export function TelegramPreview() {
   return (
-    <div aria-hidden="true" className="flex flex-col gap-1.5 rounded-[3px] bg-lama p-3 sm:p-4">
+    <div aria-hidden="true" className="flex flex-col gap-1.5 rounded-[3px] madera p-4 sm:p-5">
       <p className="max-w-[85%] rounded-[10px] rounded-bl-[3px] bg-white px-3 py-2 text-sm leading-snug whitespace-pre-line text-tinta">
         {view.text}
       </p>

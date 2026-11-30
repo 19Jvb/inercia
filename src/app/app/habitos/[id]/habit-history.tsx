@@ -98,7 +98,7 @@ const focusOnMount = (link: HTMLAnchorElement | null) => link?.focus();
 export function HabitGone() {
   return (
     <div className="flex flex-col items-start gap-4">
-      <p role="alert" className="font-medium text-red-700">
+      <p role="alert" className="font-medium text-aviso">
         {HABIT_GONE}
       </p>
       <Link href="/app" ref={focusOnMount} className={secondaryButton}>

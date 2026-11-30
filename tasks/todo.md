@@ -371,7 +371,7 @@
   - **Colores de hábito:** los identificadores de la base de datos no cambian; cambian el tono y el nombre visible. Todos llevan texto blanco con contraste ≥ 4,5:1 y comparten luminosidad: red → «Granate» `#9E3241`, orange → «Teja» `#B0442F`, amber → «Mostaza» `#8C6414`, green → «Pino» `#3E7050`, blue → «Azul» `#2E5BA8`, violet → «Índigo» `#5B4A9A`.
   - **Se aplica en todas partes:** la app, la portada, el velódromo 3D y su ilustración (las lamas encendidas con el azul del hábito de ejemplo y distintas de la banda), los iconos y `theme_color` (= la tinta nueva), la selección, el caret y el foco.
   - **Aceptación:** los E2E de identidad con la paleta nueva; axe sin serious ni critical; ningún texto por debajo de 4,5:1 (3:1 en grande); el rojo de esprínter, solo para hoy.
-- [ ] **T37: Remate de la revisión final de diseño (FINISH de *impeccable*).**
+- [x] **T37: Remate de la revisión final de diseño (FINISH de *impeccable*).**
   - **Origen:** el revisor independiente *impeccable-finish-reviewer* devolvió «fix» con 8 correcciones materiales, después de que Testing rehiciera las 54 capturas desde un build nuevo.
   - **Triaje del Orquestador:**
     1. **Hueco visible en la escena 4.** Las lamas del hueco (`GAP`) desaparecen o se hunden y quedan en tinta translúcida; la esfera frena encima y el marcador se detiene. Igual en el 3D y en la ilustración: el hueco se tiene que señalar sin leer el texto.
