@@ -415,37 +415,56 @@
     - Lighthouse móvil sin regresión frente a T38, medido alternando en la misma tanda.
     - Siguen en verde los E2E de carga diferida de T34: sin canvas en el HTML inicial, ilustración mientras carga, sin three en /login, /registro ni /app, y nada con «movimiento reducido» ni sin WebGL.
 
-## Fase 11: series de entrenamiento (pedido por el humano el 2026-12-12)
-> «Algo que me permita apuntar los ejercicios y las repeticiones y peso con el que entrenas en las máquinas.» Se pasó por un consejo de 5 asesores con revisión cruzada: ganó **solo gimnasio, mínimo**, frente a unos «registros con medidas» generales (un solo caso real; las series ejercicio × reps × kg no caben en «un valor por día»). Se generaliza solo cuando otro hábito lo pida de verdad. Decisiones del humano: enfoque mínimo; las series **independientes** del día marcado; **web y bot**.
+## Fase 11: series, progresión y hábitos con más detalle (pedido por el humano el 2026-12-12)
+> «Algo que me permita apuntar los ejercicios y las repeticiones y peso con el que entrenas en las máquinas.» Después: «gráfica de progresión y récords, más detalle de información de los hábitos y descripciones (…) más profesional, accesible y utilizable, y Lighthouse al 100».
+>
+> Se pasó por un consejo de 5 asesores con revisión cruzada: ganó **solo gimnasio, mínimo**, frente a unos «registros con medidas» generales (un solo caso real; las series ejercicio × reps × kg no caben en «un valor por día»). Se generaliza solo cuando otro hábito lo pida de verdad. Brief de impeccable (`shape`) aprobado por el humano el 2026-12-12. Decisiones del humano: series **independientes** del día marcado; **web y bot**; progresión y récords por ejercicio; constancia de cualquier hábito; descripción; ficha de cifras; **objetivo semanal**; Lighthouse 100 en las 4 categorías, en móvil, en todas las páginas.
 
-**Diseño (fijado por el Orquestador):**
-- **Tabla aparte `public.workout_sets`, una fila por serie** (SPEC §7). `check_ins` no se toca: marcar «Gimnasio» sigue siendo un toque y apuntar series es opcional.
-- **Independientes del día marcado:** apuntar no marca el día, desmarcar no borra series. Borrar el hábito borra sus series (`on delete cascade`).
-- **Solo hoy:** las series se apuntan en el «hoy» del usuario (web: `userToday`; bot: la zona horaria del vínculo). Los días pasados se ven, no se editan. La política de insert acepta el mismo rango que `check_ins` (servidor como autoridad del día exacto).
-- **Sin update**, como `check_ins`: una serie mal apuntada se borra y se vuelve a apuntar.
-- **El ejercicio es texto libre** (1-60, sin espacios sobrantes). Se agrupa y se compara **sin distinguir mayúsculas** (`lower(exercise)`); se muestra con la grafía más reciente. Autocompletado nativo (`<datalist>`) con los ejercicios ya usados en ese hábito. Sin catálogo de ejercicios.
-- **kg con decimales** (paso 0,25; coma o punto) y **0 permitido** (peso corporal). Sin unidades configurables.
-- **Límite:** 100 series por hábito y día, impuesto en la BD con un trigger y el mismo advisory lock por usuario de T24. Las RPC del bot lo comprueban ellas mismas (el trigger no cuenta sin `auth.uid()`, como en T26).
-- **Fuera de alcance por ahora:** gráfica de progresión, récords personales, catálogo de ejercicios, series en días pasados, datos de ejemplo con series y unidades distintas de kg. Se añaden si el uso real lo pide (criterio: si en unas semanas el humano no apunta series en la mayoría de sus sesiones, se replantea).
+**Diseño (fijado por el Orquestador sobre el brief aprobado):**
+- **Series en una tabla aparte `public.workout_sets`, una fila por serie** (SPEC §7). `check_ins` no se toca: marcar sigue siendo un toque y apuntar series es opcional.
+  - **Independientes del día marcado:** apuntar no marca el día, desmarcar no borra series. Borrar el hábito borra sus series (`on delete cascade`).
+  - **Solo hoy:** se apuntan en el «hoy» del usuario (web: `userToday`; bot: la zona horaria del vínculo); los días pasados se ven, no se editan. La política de insert acepta el mismo rango que `check_ins`.
+  - **Sin update**, como `check_ins`: una serie mal apuntada se borra y se vuelve a apuntar.
+  - **El ejercicio es texto libre** (1-60, sin espacios sobrantes), agrupado y comparado **sin distinguir mayúsculas** (`lower(exercise)`), mostrado con la grafía más reciente. Autocompletado nativo (`<datalist>`) con los ya usados en ese hábito. Sin catálogo.
+  - **kg con decimales** (paso 0,25; coma o punto) y **0 permitido** (peso corporal). Solo kg.
+  - **Límite:** 100 series por hábito y día, en la BD con un trigger y el advisory lock por usuario de T24. Las RPC del bot lo comprueban ellas mismas (el trigger no cuenta sin `auth.uid()`, como en T26).
+- **Récords por ejercicio** (funciones puras en `src/lib`, con tests): peso máximo (con sus reps), **1RM estimado** con Epley `kg × (1 + reps/30)` (con 1 rep = kg; solo series de 1 a 12 reps), más volumen en una sesión (Σ kg × reps del día) y más repeticiones en una serie. Con 0 kg solo cuentan las repeticiones. Cada récord con su fecha.
+- **Progresión por ejercicio:** el peso de la mejor serie de cada sesión (día) en los últimos 12 meses.
+- **Objetivo semanal `weekly_target` 1-7, por defecto 7.** Con 7 todo funciona exactamente como hoy (racha en días). Con menos de 7:
+  - la semana va de lunes a domingo en el «hoy» del usuario;
+  - la **racha cuenta semanas seguidas cumplidas** (≥ objetivo días marcados); la semana en curso suma si ya se cumplió y, si no, no rompe la racha mientras aún pueda cumplirse (la misma idea que «si hoy no está marcado, la racha de ayer sigue viva»); la mejor racha también en semanas;
+  - la pizarra «Últimos 30 días» pasa a «Esta semana N/objetivo»;
+  - el mismo cálculo en la web y en el bot (las mismas funciones puras).
+- **Descripción** opcional de 0 a 280 caracteres, sin espacios sobrantes (vacía = `null`).
+- **Ficha de cifras:** «Desde» (la fecha más antigua entre la creación y el primer día marcado: los datos de ejemplo marcan días anteriores a la creación), días cumplidos en total, % desde el inicio y la mejor racha con sus fechas.
+- **Constancia** (cualquier hábito): % cumplido de cada uno de los últimos 12 meses y % por día de la semana (L-D) en los últimos 12 meses.
+- **Visual (brief aprobado):** mundo Velódromo de DESIGN.md, sin rediseño y **sin dependencias nuevas** (SVG propio). Línea de 2px en el tono del hábito con puntos cuadrados de esquina de lama; el récord con placa de marcador (tinta + cifra tiza); récords en pizarras de tinta; constancia en lamas verticales. **Nunca el rojo de esprínter** fuera de «hoy». Cada gráfica con `role="img"` y un resumen en texto, más «Ver datos» (`<details>` nativo) con la tabla. «Nuevo récord» como `role="status"` con fundido < 200ms, sin ceremonia (The Un Solo Golpe Rule).
+- **Orden del historial del hábito:** cabecera (nombre, descripción, editar) → racha u objetivo → calendario → series de hoy (plegadas, «Apuntar series», mientras el hábito no tenga ninguna) → progresión y récords (solo con series) → ficha → constancia. Todo a 390px sin scroll horizontal y con objetivos de 44px.
+- **Fuera de alcance:** catálogo de ejercicios, series en días pasados, datos de ejemplo con series, unidades distintas de kg, rediseño de la portada.
 
-- [ ] **T40: Migración de las series (SQL en dos fases):**
-  - `public.workout_sets` con sus checks, índice `(user_id, habit_id, lower(exercise), day desc)`, RLS (select, insert y delete propios; **sin update**), grants explícitos; el insert exige que el hábito sea del usuario y el día en el rango de `check_ins`.
-  - Trigger `private.workout_sets_limit` (100 por hábito y día, advisory lock por usuario).
-  - RPC del bot para `anon` con `p_secret`, sobre el usuario del vínculo y reutilizando `private.telegram_pending` (nueva acción `'sets'` con `habit_id`; caduca a los 10 minutos y **se renueva** con cada serie apuntada, para poder mandar varias líneas seguidas):
-    - `telegram_start_sets(p_secret, p_chat_id, p_habit_id)` → 'ok' | 'not_linked' | 'not_found';
-    - `telegram_add_sets(p_secret, p_chat_id, p_exercise, p_sets, p_reps, p_kg)` → apunta `p_sets` series iguales (1-20) hoy en el hábito pendiente → 'ok' | 'not_linked' | 'no_pending' | 'not_found' | 'invalid' | 'limit';
-    - `telegram_undo_set(p_secret, p_chat_id)` → borra la última serie de hoy del hábito pendiente → 'ok' | 'not_linked' | 'no_pending' | 'empty';
-    - `telegram_exercise_log(p_secret, p_chat_id, p_exercise)` → las series de hoy de ese ejercicio y las del día anterior más reciente («la última vez»), del hábito pendiente.
+- [ ] **T40: Migración de la fase 11 (SQL en dos fases):**
+  - `public.workout_sets` (SPEC §7) con sus checks, índice `(user_id, habit_id, lower(exercise), day desc)`, RLS (select, insert y delete propios; **sin update**) y grants explícitos; el insert exige que el hábito sea del usuario y el día en el rango de `check_ins`. Trigger `private.workout_sets_limit` (100 por hábito y día, advisory lock por usuario).
+  - `habits.description text null` (check 1-280 y sin espacios sobrantes) y `habits.weekly_target smallint not null default 7` (check 1-7). El grant de update pasa a `(name, color, description, weekly_target)`. Los hábitos existentes quedan con 7 y sin descripción: nada cambia para ellos.
+  - RPC del bot para `anon` con `p_secret`, sobre el usuario del vínculo:
+    - `telegram_habits` devuelve también `description` y `weekly_target`;
+    - `telegram_set_weekly_target(p_secret, p_chat_id, p_habit_id, p_target)` → 'ok' | 'not_linked' | 'not_found' | 'invalid';
+    - descripción por texto libre con `private.telegram_pending` (nueva acción `'describe'`): `telegram_start_describe(p_secret, p_chat_id, p_habit_id)` y `telegram_describe_habit(p_secret, p_chat_id, p_text)` (texto «-» = borrar) → 'ok' | 'not_linked' | 'no_pending' | 'not_found' | 'invalid';
+    - series con lo pendiente (nueva acción `'sets'`, que **se renueva** con cada serie para mandar varias líneas seguidas): `telegram_start_sets(p_secret, p_chat_id, p_habit_id)`, `telegram_add_sets(p_secret, p_chat_id, p_exercise, p_sets 1-20, p_reps, p_kg)` → 'ok' | 'not_linked' | 'no_pending' | 'not_found' | 'invalid' | 'limit', `telegram_undo_set(p_secret, p_chat_id)` → 'ok' | 'not_linked' | 'no_pending' | 'empty', y `telegram_exercise_log(p_secret, p_chat_id, p_exercise)` → todas las series de ese ejercicio en el hábito pendiente (el bot calcula hoy, «la última vez» y los récords con las funciones puras).
   - Al desvincular o volver a vincular se borra lo pendiente (como ya pasa).
-  - Fase A en PGlite: aislamiento (nada sobre series ni hábitos de otro usuario, ni sin vínculo), secreto obligatorio, checks (reps, kg, ejercicio), sin update, cascada al borrar el hábito, desmarcar el día no borra series, límite de 100 también con inserts simultáneos y por el bot, rango de días, caducidad y renovación de lo pendiente. Fase B contra el alojado tras el `db push` con el OK del humano.
-- [ ] **T41: Series en la web (la aceptación va primero):** en el historial del hábito (`/app/habitos/<id>`), una sección **«Series de hoy»**:
-  - Formulario: «Ejercicio» (con autocompletado de los ya usados), «Series» (1 por defecto), «Repeticiones», «Kg» y el botón «Apuntar». Mismas validaciones en cliente y servidor (zod); errores en español, también el del límite.
-  - Lista de hoy agrupada por ejercicio (p. ej. «Press banca · 3 × 8 · 60 kg»; series distintas, una por línea), con un botón para borrar cada serie (nombre accesible «Borrar serie …») y «Repetir la última».
-  - Por ejercicio, **«La última vez»** con la fecha y sus series; si no hay, no se muestra.
-  - En móvil, a 390 px, todo cabe y los controles son táctiles (≥ 44 px). Marcar el día sigue igual y no depende de las series. Estilo Velódromo (DESIGN.md), sin dependencias nuevas.
-- [ ] **T42: Series en el bot (la aceptación va primero, con el simulador):**
-  - En el menú del hábito, el botón «🏋️ Series» → «Escribe cada serie en una línea: ejercicio, series x repeticiones y kg. Ejemplo: press banca 4x8 60». Lo pendiente sigue vivo para varias líneas seguidas.
-  - Formatos: `press banca 4x8 60`, `press banca 8 60` (una serie), `60kg`/`62,5`; varias líneas en un mismo mensaje. Una línea que no se entiende → mensaje de ayuda con el ejemplo, sin apuntar nada de esa línea.
-  - Tras apuntar, responde con las series de hoy de ese ejercicio y «La última vez», y los botones «↩️ Deshacer la última» y «✅ Terminar».
+  - Fase A en PGlite: aislamiento (nada sobre series ni hábitos de otro usuario, ni sin vínculo), secreto obligatorio, checks (reps, kg, ejercicio, descripción, objetivo), sin update de series, grant de update de hábitos exacto, cascada al borrar el hábito, desmarcar no borra series, límite de 100 también con inserts simultáneos y por el bot, rango de días, caducidad y renovación de lo pendiente. Fase B contra el alojado tras el `db push` con el OK del humano.
+- [ ] **T41: El hábito en la web: descripción, objetivo semanal, ficha y constancia (la aceptación va primero):**
+  - Crear y editar con «Descripción (opcional)» (contador de 280) y «Objetivo» («Todos los días» o «N días por semana», 1-6); misma validación en cliente y servidor (zod). En el historial, «Editar» abre la edición de nombre, color, descripción y objetivo.
+  - Tarjeta: la descripción en 2 líneas como mucho; con objetivo < 7, «N de M esta semana» y la racha en semanas («3 semanas»). Las lamas de los 7 días y marcar no cambian.
+  - Historial: la descripción completa, la pizarra según el objetivo, la ficha de cifras y la constancia (12 meses y L-D), con su resumen en texto y «Ver datos».
+  - Funciones puras con tests: racha semanal (con la semana en curso, cambios de año y de horario), constancia, ficha. Las rachas diarias actuales siguen pasando sus tests sin tocarlos.
+- [ ] **T42: Series, progresión y récords en la web (la aceptación va primero):** en el historial del hábito:
+  - «Series de hoy»: «Ejercicio» (autocompletado), «Series» (1 por defecto), «Repeticiones», «Kg» y «Apuntar»; lista de hoy agrupada por ejercicio («Press banca · 3 × 8 · 60 kg»), «Borrar serie …» por serie y «Repetir la última»; por ejercicio, «La última vez» con su fecha. Errores en español, también el del límite.
+  - «Progresión»: selector de ejercicio y la gráfica de los últimos 12 meses (una sesión sola = un punto sin línea), con resumen y «Ver datos».
+  - «Récords»: las 4 pizarras con fecha; al apuntar una serie que bate un récord, «Nuevo récord: …» en `role="status"`.
+- [ ] **T43: El bot con todo lo nuevo (la aceptación va primero, con el simulador):**
+  - El menú del hábito muestra la descripción y las estadísticas según el objetivo (las mismas funciones que la web), y añade «🏋️ Series», «📝 Descripción» y «🎯 Objetivo» (botones 1-7).
+  - Series: «Escribe cada serie en una línea: ejercicio, series x repeticiones y kg. Ejemplo: press banca 4x8 60». Formatos `press banca 4x8 60`, `press banca 8 60` (una serie), `60kg`/`62,5`, varias líneas por mensaje; una línea que no se entiende → ayuda con el ejemplo, sin apuntar esa línea. Tras apuntar: las series de hoy de ese ejercicio, «La última vez», «Nuevo récord» si lo hay, y «↩️ Deshacer la última» / «✅ Terminar».
   - Cualquier comando y `/cancelar` terminan lo pendiente (como en T28). `/ayuda` lo explica. Errores de RPC → mensaje genérico en español y el webhook sigue devolviendo 200.
-- [ ] **T43: Producción y documentación de las series:** el `db push` (OK del humano), el despliegue, la prueba contra producción, la prueba real del humano en el gimnasio (web y bot) y la sección del README con su captura.
+- [ ] **T44: Más profesional, accesible y usable:** el Orquestador pasa la crítica y la auditoría de impeccable (`critique` + `audit`) por `/app`, el historial, `/login` y `/registro` con lo de T41-T43 ya hecho (WCAG 2.2 AA, teclado, lector de pantalla, uso en el móvil, textos). La lista de arreglos se enseña al humano y, con su OK, va a Develop como criterios (la aceptación primero para lo que cambie la UI).
+- [ ] **T45: Lighthouse 100 en móvil:** Testing mide la base (Lighthouse móvil simulado, mediana de varias pasadas alternas) en `/`, `/login`, `/registro`, `/app` y el historial, con sesión en las privadas. Objetivo: 100 en rendimiento, accesibilidad, buenas prácticas y SEO en todas. **Riesgo:** la portada rinde hoy 92 (LCP ≈ 3,0s, T39); si el 100 no se alcanza sin quitar el 3D, se para y se pregunta al humano (el 3D no se quita sin su OK).
+- [ ] **T46: Producción y documentación:** despliegue, E2E contra producción, prueba real del humano (web y bot, en el gimnasio), README con las capturas nuevas, PRODUCT.md (ya no «solo diarios») y DESIGN.md (gráficas y pizarras de récords, con impeccable-documenter), y limpieza de la demo (T15a).

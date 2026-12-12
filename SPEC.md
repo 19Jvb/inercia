@@ -34,15 +34,15 @@
 |---|---|---|
 | F1 | Landing pública | `/` responde 200 sin sesión. Explica la app y tiene el CTA «Probar con la cuenta demo» y enlaces a login y registro. |
 | F2 | Autenticación | Registro, login y logout. Errores claros y en español (credenciales incorrectas, email ya usado, contraseña de menos de 8). `/app/**` sin sesión → redirige a `/login`. Con sesión, `/login` → redirige a `/app`. El botón demo entra con la cuenta demo. |
-| F3 | Hábitos (CRUD) | Crear (nombre de 1 a 60 caracteres sin espacios sobrantes, color de una paleta fija), renombrar y borrar con confirmación. Se valida igual en el cliente y en el servidor (zod). No se permiten dos hábitos con el mismo nombre (lo impone una restricción en la BD). |
+| F3 | Hábitos (CRUD) | Crear (nombre de 1 a 60 caracteres sin espacios sobrantes, color de una paleta fija), renombrar y borrar con confirmación. Se valida igual en el cliente y en el servidor (zod). No se permiten dos hábitos con el mismo nombre (lo impone una restricción en la BD). Descripción opcional (hasta 280 caracteres) y objetivo de 1 a 7 días por semana, 7 por defecto (T40-T41). |
 | F4 | Marcar el día | Un toggle por hábito para hoy, con UI optimista y vuelta atrás si falla. El doble clic no crea duplicados (PK `(habit_id, day)`). En la tarjeta se marcan los últimos 7 días; en la página de historial de cada hábito (calendario mensual), cualquier día desde el 2000-01-01 hasta hoy (cambio pedido por el humano el 2026-11-28). El servidor rechaza fechas futuras o anteriores a esa. |
-| F5 | Estadísticas | Por hábito: racha actual (si hoy aún no está marcado, la racha que viene de ayer sigue viva), mejor racha, % de los últimos 30 días y mapa de calor de 12 semanas. Todo se calcula con funciones puras testeadas. |
+| F5 | Estadísticas | Por hábito: racha actual (si hoy aún no está marcado, la racha que viene de ayer sigue viva), mejor racha, % de los últimos 30 días y mapa de calor de 12 semanas. Con un objetivo de menos de 7 días por semana, la racha cuenta semanas seguidas cumplidas (de lunes a domingo; la semana en curso no la rompe mientras pueda cumplirse) y «Últimos 30 días» pasa a «Esta semana N/objetivo». En el historial, además, la ficha de cifras (desde cuándo, días cumplidos, % desde el inicio, mejor racha con fechas) y la constancia (% por mes y por día de la semana de los últimos 12 meses). Todo se calcula con funciones puras testeadas, las mismas en la web y en el bot. |
 | F6 | Datos de ejemplo | Si la cuenta no tiene hábitos, aparece el botón «Cargar datos de ejemplo»: 3 hábitos con unos 60 días de historial realista. Es idempotente. |
 | F7 | Seguridad de datos | RLS activada en todas las tablas: un usuario no puede leer ni escribir nada de otro, aunque llame directamente a la API de Supabase con la anon key. Máximo de 50 hábitos por cuenta, impuesto en la BD (T24). Cabeceras de seguridad, cookies de sesión `httpOnly` y `/app/**` con `Cache-Control: private, no-store`. |
 | F8 | Historial por hábito | `/app/habitos/<id>?mes=YYYY-MM`: calendario mensual de lunes a domingo, navegable entre enero de 2000 y el mes de hoy, con la cadena dibujada como en la tarjeta. Las estadísticas se recalculan al marcar. Un id inválido, inexistente o ajeno da el mismo 404 en español (T22). |
 | F9 | Bot de Telegram | Vinculación desde `/app` con un código de un solo uso (10 minutos). Comandos: `/hoy`, `/habitos` (estadísticas y menú de cada hábito: historial en calendario, renombrar y borrar), `/nuevo` (con la paleta de colores), `/ejemplo`, `/cancelar`, `/vincular`, `/desvincular` y `/ayuda`. Las reglas son las de la web. El «hoy» del bot usa la zona horaria guardada al generar el código (la de la cookie `tz`; si falta, `Europe/Madrid`). Webhook verificado y sin `service_role` (T17–T19 y T26–T28). |
 | F10 | App instalable | Manifest, iconos generados sin dependencias y `theme-color`. Sin service worker, a propósito, para no guardar datos privados sin conexión (T23). |
-| F11 | Series de entrenamiento | Opcional en cualquier hábito (pensado para «Gimnasio»): apuntar series de hoy con ejercicio, repeticiones y kg; ver las de hoy agrupadas por ejercicio, borrar una y «Repetir la última»; y, por ejercicio, «La última vez» (el día anterior más reciente con sus series), que es lo que dice si subes. Las series **no dependen** del día marcado (decisión del humano, 2026-12-12): apuntar no marca el día y desmarcar no borra series; borrar el hábito sí las borra. Desde la web y desde el bot (T40–T43). |
+| F11 | Series, progresión y récords | Opcional en cualquier hábito (pensado para «Gimnasio»): apuntar series de hoy con ejercicio, repeticiones y kg; ver las de hoy agrupadas por ejercicio, borrar una y «Repetir la última»; por ejercicio, «La última vez», la gráfica de progresión (mejor serie de cada sesión, 12 meses) y 4 récords (peso máximo, 1RM estimado con Epley, volumen en una sesión, repeticiones en una serie) con aviso de «Nuevo récord». Las series **no dependen** del día marcado (decisión del humano, 2026-12-12): apuntar no marca el día y desmarcar no borra series; borrar el hábito sí las borra. Desde la web y desde el bot (T40-T43). |
 
 ## 4. Stack
 
@@ -98,7 +98,8 @@ e2e/                       → tests de aceptación (solo los escribe Testing)
 
 ```sql
 habits    (id uuid pk, user_id uuid → auth.users default auth.uid(),
-           name text check 1..60, color text check en paleta, created_at timestamptz)
+           name text check 1..60, color text check en paleta, created_at timestamptz,
+           description text null check 1..280, weekly_target smallint default 7 check 1..7)   -- T40
            unique (user_id, lower(name))
 check_ins (habit_id uuid → habits on delete cascade, user_id uuid default auth.uid(),
            day date, created_at timestamptz, primary key (habit_id, day))
@@ -111,8 +112,9 @@ private.telegram_pending    (chat_id pk, action 'create'|'rename', habit_id, nam
 private.telegram_secret     (una fila; secreto de 32 a 256 caracteres [A-Za-z0-9_-])
 ```
 **RLS y permisos:**
-- **`habits`:** una política por operación con `user_id = auth.uid()`. El update solo afecta a `name` y `color`.
+- **`habits`:** una política por operación con `user_id = auth.uid()`. El update solo afecta a `name`, `color`, `description` y `weekly_target`.
 - **`check_ins`:** select, insert y delete propios, y **sin update**: un check-in se marca o se desmarca, nunca se modifica. El insert exige que el hábito sea del usuario y que el día esté entre `2000-01-01` y mañana en UTC, un margen para UTC+14. El día exacto lo valida el servidor con la zona horaria del usuario.
+- **`workout_sets`:** select, insert y delete propios, **sin update**, con las mismas condiciones de insert que `check_ins`; máximo de 100 series por hábito y día (trigger `private.workout_sets_limit`) (T40).
 - **`telegram_links`:** el dueño lee `user_id`, `tz` y `linked_at`, y puede borrar. El `chat_id` no se puede leer.
 - **El esquema `private`** no se expone por la API.
 
