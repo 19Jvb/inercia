@@ -37,3 +37,4 @@ yarn-error.log*
 .impeccable/
 .claude/settings.local.json
 TRASPASO.md
+graphify-out/

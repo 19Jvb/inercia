@@ -42,6 +42,7 @@
 | F8 | Historial por hábito | `/app/habitos/<id>?mes=YYYY-MM`: calendario mensual de lunes a domingo, navegable entre enero de 2000 y el mes de hoy, con la cadena dibujada como en la tarjeta. Las estadísticas se recalculan al marcar. Un id inválido, inexistente o ajeno da el mismo 404 en español (T22). |
 | F9 | Bot de Telegram | Vinculación desde `/app` con un código de un solo uso (10 minutos). Comandos: `/hoy`, `/habitos` (estadísticas y menú de cada hábito: historial en calendario, renombrar y borrar), `/nuevo` (con la paleta de colores), `/ejemplo`, `/cancelar`, `/vincular`, `/desvincular` y `/ayuda`. Las reglas son las de la web. El «hoy» del bot usa la zona horaria guardada al generar el código (la de la cookie `tz`; si falta, `Europe/Madrid`). Webhook verificado y sin `service_role` (T17–T19 y T26–T28). |
 | F10 | App instalable | Manifest, iconos generados sin dependencias y `theme-color`. Sin service worker, a propósito, para no guardar datos privados sin conexión (T23). |
+| F11 | Series de entrenamiento | Opcional en cualquier hábito (pensado para «Gimnasio»): apuntar series de hoy con ejercicio, repeticiones y kg; ver las de hoy agrupadas por ejercicio, borrar una y «Repetir la última»; y, por ejercicio, «La última vez» (el día anterior más reciente con sus series), que es lo que dice si subes. Las series **no dependen** del día marcado (decisión del humano, 2026-12-12): apuntar no marca el día y desmarcar no borra series; borrar el hábito sí las borra. Desde la web y desde el bot (T40–T43). |
 
 ## 4. Stack
 
@@ -101,6 +102,9 @@ habits    (id uuid pk, user_id uuid → auth.users default auth.uid(),
            unique (user_id, lower(name))
 check_ins (habit_id uuid → habits on delete cascade, user_id uuid default auth.uid(),
            day date, created_at timestamptz, primary key (habit_id, day))
+workout_sets (id uuid pk, habit_id uuid → habits on delete cascade, user_id uuid default auth.uid(),
+           day date, exercise text check 1..60 sin espacios sobrantes, reps int check 1..1000,
+           kg numeric(6,2) check 0..1000, created_at timestamptz)        -- F11, T40; una fila = una serie
 telegram_links (user_id uuid pk → auth.users, chat_id bigint unique, tz text, linked_at timestamptz)
 private.telegram_link_codes (user_id unique, código de 8 caracteres, caduca a los 10 minutos)
 private.telegram_pending    (chat_id pk, action 'create'|'rename', habit_id, name, expires_at a los 10 minutos)

@@ -415,3 +415,37 @@
     - Lighthouse móvil sin regresión frente a T38, medido alternando en la misma tanda.
     - Siguen en verde los E2E de carga diferida de T34: sin canvas en el HTML inicial, ilustración mientras carga, sin three en /login, /registro ni /app, y nada con «movimiento reducido» ni sin WebGL.
 
+## Fase 11: series de entrenamiento (pedido por el humano el 2026-12-12)
+> «Algo que me permita apuntar los ejercicios y las repeticiones y peso con el que entrenas en las máquinas.» Se pasó por un consejo de 5 asesores con revisión cruzada: ganó **solo gimnasio, mínimo**, frente a unos «registros con medidas» generales (un solo caso real; las series ejercicio × reps × kg no caben en «un valor por día»). Se generaliza solo cuando otro hábito lo pida de verdad. Decisiones del humano: enfoque mínimo; las series **independientes** del día marcado; **web y bot**.
+
+**Diseño (fijado por el Orquestador):**
+- **Tabla aparte `public.workout_sets`, una fila por serie** (SPEC §7). `check_ins` no se toca: marcar «Gimnasio» sigue siendo un toque y apuntar series es opcional.
+- **Independientes del día marcado:** apuntar no marca el día, desmarcar no borra series. Borrar el hábito borra sus series (`on delete cascade`).
+- **Solo hoy:** las series se apuntan en el «hoy» del usuario (web: `userToday`; bot: la zona horaria del vínculo). Los días pasados se ven, no se editan. La política de insert acepta el mismo rango que `check_ins` (servidor como autoridad del día exacto).
+- **Sin update**, como `check_ins`: una serie mal apuntada se borra y se vuelve a apuntar.
+- **El ejercicio es texto libre** (1-60, sin espacios sobrantes). Se agrupa y se compara **sin distinguir mayúsculas** (`lower(exercise)`); se muestra con la grafía más reciente. Autocompletado nativo (`<datalist>`) con los ejercicios ya usados en ese hábito. Sin catálogo de ejercicios.
+- **kg con decimales** (paso 0,25; coma o punto) y **0 permitido** (peso corporal). Sin unidades configurables.
+- **Límite:** 100 series por hábito y día, impuesto en la BD con un trigger y el mismo advisory lock por usuario de T24. Las RPC del bot lo comprueban ellas mismas (el trigger no cuenta sin `auth.uid()`, como en T26).
+- **Fuera de alcance por ahora:** gráfica de progresión, récords personales, catálogo de ejercicios, series en días pasados, datos de ejemplo con series y unidades distintas de kg. Se añaden si el uso real lo pide (criterio: si en unas semanas el humano no apunta series en la mayoría de sus sesiones, se replantea).
+
+- [ ] **T40: Migración de las series (SQL en dos fases):**
+  - `public.workout_sets` con sus checks, índice `(user_id, habit_id, lower(exercise), day desc)`, RLS (select, insert y delete propios; **sin update**), grants explícitos; el insert exige que el hábito sea del usuario y el día en el rango de `check_ins`.
+  - Trigger `private.workout_sets_limit` (100 por hábito y día, advisory lock por usuario).
+  - RPC del bot para `anon` con `p_secret`, sobre el usuario del vínculo y reutilizando `private.telegram_pending` (nueva acción `'sets'` con `habit_id`; caduca a los 10 minutos y **se renueva** con cada serie apuntada, para poder mandar varias líneas seguidas):
+    - `telegram_start_sets(p_secret, p_chat_id, p_habit_id)` → 'ok' | 'not_linked' | 'not_found';
+    - `telegram_add_sets(p_secret, p_chat_id, p_exercise, p_sets, p_reps, p_kg)` → apunta `p_sets` series iguales (1-20) hoy en el hábito pendiente → 'ok' | 'not_linked' | 'no_pending' | 'not_found' | 'invalid' | 'limit';
+    - `telegram_undo_set(p_secret, p_chat_id)` → borra la última serie de hoy del hábito pendiente → 'ok' | 'not_linked' | 'no_pending' | 'empty';
+    - `telegram_exercise_log(p_secret, p_chat_id, p_exercise)` → las series de hoy de ese ejercicio y las del día anterior más reciente («la última vez»), del hábito pendiente.
+  - Al desvincular o volver a vincular se borra lo pendiente (como ya pasa).
+  - Fase A en PGlite: aislamiento (nada sobre series ni hábitos de otro usuario, ni sin vínculo), secreto obligatorio, checks (reps, kg, ejercicio), sin update, cascada al borrar el hábito, desmarcar el día no borra series, límite de 100 también con inserts simultáneos y por el bot, rango de días, caducidad y renovación de lo pendiente. Fase B contra el alojado tras el `db push` con el OK del humano.
+- [ ] **T41: Series en la web (la aceptación va primero):** en el historial del hábito (`/app/habitos/<id>`), una sección **«Series de hoy»**:
+  - Formulario: «Ejercicio» (con autocompletado de los ya usados), «Series» (1 por defecto), «Repeticiones», «Kg» y el botón «Apuntar». Mismas validaciones en cliente y servidor (zod); errores en español, también el del límite.
+  - Lista de hoy agrupada por ejercicio (p. ej. «Press banca · 3 × 8 · 60 kg»; series distintas, una por línea), con un botón para borrar cada serie (nombre accesible «Borrar serie …») y «Repetir la última».
+  - Por ejercicio, **«La última vez»** con la fecha y sus series; si no hay, no se muestra.
+  - En móvil, a 390 px, todo cabe y los controles son táctiles (≥ 44 px). Marcar el día sigue igual y no depende de las series. Estilo Velódromo (DESIGN.md), sin dependencias nuevas.
+- [ ] **T42: Series en el bot (la aceptación va primero, con el simulador):**
+  - En el menú del hábito, el botón «🏋️ Series» → «Escribe cada serie en una línea: ejercicio, series x repeticiones y kg. Ejemplo: press banca 4x8 60». Lo pendiente sigue vivo para varias líneas seguidas.
+  - Formatos: `press banca 4x8 60`, `press banca 8 60` (una serie), `60kg`/`62,5`; varias líneas en un mismo mensaje. Una línea que no se entiende → mensaje de ayuda con el ejemplo, sin apuntar nada de esa línea.
+  - Tras apuntar, responde con las series de hoy de ese ejercicio y «La última vez», y los botones «↩️ Deshacer la última» y «✅ Terminar».
+  - Cualquier comando y `/cancelar` terminan lo pendiente (como en T28). `/ayuda` lo explica. Errores de RPC → mensaje genérico en español y el webhook sigue devolviendo 200.
+- [ ] **T43: Producción y documentación de las series:** el `db push` (OK del humano), el despliegue, la prueba contra producción, la prueba real del humano en el gimnasio (web y bot) y la sección del README con su captura.
