@@ -49,14 +49,14 @@ isOneToOne: false
                   ]
                 },"habits": {
                   Row: {
-                    "color": string,"created_at": string,"id": string,"name": string,"user_id": string
+                    "color": string,"created_at": string,"description": string | null,"id": string,"name": string,"user_id": string,"weekly_target": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "color"?: string,"created_at"?: string,"id"?: string,"name": string,"user_id"?: string
+                    "color"?: string,"created_at"?: string,"description"?: string | null,"id"?: string,"name": string,"user_id"?: string,"weekly_target"?: number
                   }
                   Update: {
-                    "color"?: string,"created_at"?: string,"id"?: string,"name"?: string,"user_id"?: string
+                    "color"?: string,"created_at"?: string,"description"?: string | null,"id"?: string,"name"?: string,"user_id"?: string,"weekly_target"?: number
                   }
                   Relationships: [
                     
@@ -75,6 +75,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"workout_sets": {
+                  Row: {
+                    "created_at": string,"day": string,"exercise": string,"habit_id": string,"id": string,"kg": number,"reps": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"day": string,"exercise": string,"habit_id": string,"id"?: string,"kg": number,"reps": number,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"day"?: string,"exercise"?: string,"habit_id"?: string,"id"?: string,"kg"?: number,"reps"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "workout_sets_habit_id_fkey"
+      columns: ["habit_id"]
+isOneToOne: false
+      referencedRelation: "habits"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -87,6 +107,9 @@ isOneToOne: false
 "load_sample_data":
 { Args: { "p_today": string }; Returns: undefined
                            },
+"telegram_add_sets":
+{ Args: { "p_chat_id": number,"p_exercise": string,"p_kg": number,"p_reps": number,"p_secret": string,"p_sets": number }; Returns: string
+                           },
 "telegram_cancel":
 { Args: { "p_chat_id": number,"p_secret": string }; Returns: undefined
                            },
@@ -96,9 +119,17 @@ isOneToOne: false
 "telegram_delete_habit":
 { Args: { "p_chat_id": number,"p_habit_id": string,"p_secret": string }; Returns: string
                            },
+"telegram_describe_habit":
+{ Args: { "p_chat_id": number,"p_secret": string,"p_text": string }; Returns: string
+                           },
+"telegram_exercise_log":
+{ Args: { "p_chat_id": number,"p_exercise": string,"p_secret": string }; Returns: {
+              "created_at": string,"day": string,"exercise": string,"id": string,"kg": number,"reps": number,"today": string
+            }[]
+                           },
 "telegram_habits":
 { Args: { "p_chat_id": number,"p_secret": string }; Returns: {
-              "color": string,"days": string[],"habit_id": string,"name": string,"today": string
+              "color": string,"days": string[],"description": string | null,"habit_id": string,"name": string,"today": string,"weekly_target": number
             }[]
                            },
 "telegram_link":
@@ -119,10 +150,19 @@ isOneToOne: false
 "telegram_set_day":
 { Args: { "p_chat_id": number,"p_day": string,"p_done": boolean,"p_habit_id": string,"p_secret": string }; Returns: string
                            },
+"telegram_set_weekly_target":
+{ Args: { "p_chat_id": number,"p_habit_id": string,"p_secret": string,"p_target": number }; Returns: string
+                           },
 "telegram_start_create":
 { Args: { "p_chat_id": number,"p_name"?: string,"p_secret": string }; Returns: string
                            },
+"telegram_start_describe":
+{ Args: { "p_chat_id": number,"p_habit_id": string,"p_secret": string }; Returns: string
+                           },
 "telegram_start_rename":
+{ Args: { "p_chat_id": number,"p_habit_id": string,"p_secret": string }; Returns: string
+                           },
+"telegram_start_sets":
 { Args: { "p_chat_id": number,"p_habit_id": string,"p_secret": string }; Returns: string
                            },
 "telegram_status":
@@ -132,6 +172,9 @@ isOneToOne: false
 { Args: { "p_chat_id": number,"p_secret": string }; Returns: {
               "color": string,"done": boolean,"habit_id": string,"name": string,"today": string
             }[]
+                           },
+"telegram_undo_set":
+{ Args: { "p_chat_id": number,"p_secret": string,"p_set_id": string }; Returns: string
                            },
 "telegram_unlink":
 { Args: { "p_chat_id": number,"p_secret": string }; Returns: string

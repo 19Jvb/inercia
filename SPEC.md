@@ -108,7 +108,7 @@ workout_sets (id uuid pk, habit_id uuid → habits on delete cascade, user_id uu
            kg numeric(6,2) check 0..1000, created_at timestamptz)        -- F11, T40; una fila = una serie
 telegram_links (user_id uuid pk → auth.users, chat_id bigint unique, tz text, linked_at timestamptz)
 private.telegram_link_codes (user_id unique, código de 8 caracteres, caduca a los 10 minutos)
-private.telegram_pending    (chat_id pk, action 'create'|'rename', habit_id, name, expires_at a los 10 minutos)
+private.telegram_pending    (chat_id pk, action 'create'|'rename'|'describe'|'sets', habit_id, name, expires_at a los 10 minutos)
 private.telegram_secret     (una fila; secreto de 32 a 256 caracteres [A-Za-z0-9_-])
 ```
 **RLS y permisos:**
@@ -122,7 +122,7 @@ private.telegram_secret     (una fila; secreto de 32 a 256 caracteres [A-Za-z0-9
 - `private.protect_demo_account` (trigger `before update on auth.users`): impide cambiar el email o la contraseña de la cuenta demo (`raw_app_meta_data->>'demo' = 'true'`).
 - `private.habits_limit` (trigger `before insert on habits`): máximo de 50 hábitos por usuario, con un advisory lock por usuario. Sin sesión (`auth.uid()` null) no cuenta; por eso las RPC del bot que crean comprueban el límite ellas mismas, con el mismo lock.
 - `load_sample_data(p_today)`: los datos de ejemplo, para `authenticated`. La lógica vive en `private.load_sample_data_for`, que comparte con el bot.
-- 15 funciones `telegram_*` para `anon`: todas exigen el secreto del bot y actúan solo sobre el usuario vinculado.
+- 22 funciones `telegram_*` para `anon` (15 hasta T26 y 7 de T40): todas exigen el secreto del bot y actúan solo sobre el usuario vinculado.
 - `create_telegram_link_code(p_tz)`: genera el código de vinculación, para `authenticated`.
 - Dos auxiliares privadas que, a propósito, **no** son `security definer`: `private.telegram_check_secret` (compara `p_secret` con el secreto guardado, por su hash) y `private.load_sample_data_for`. Solo se llaman desde las anteriores, se ejecutan como su dueño y nadie más tiene `execute`.
 
