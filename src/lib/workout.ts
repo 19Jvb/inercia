@@ -3,7 +3,7 @@
 // grouped case-insensitively and named as its most recent set.
 import { z } from "zod";
 import { GENERIC_ERROR } from "@/lib/auth";
-import { addDays, type Day } from "@/lib/dates";
+import { addDays, type Day, longDay } from "@/lib/dates";
 
 export type WorkoutSet = { id: string; day: Day; exercise: string; reps: number; kg: number };
 
@@ -52,6 +52,20 @@ export const NewSets = z.object(
   GENERIC_ERROR,
 );
 
+// A line the bot reads as sets, read from the end: the kg (comma or dot, «kg» after it optional, stuck or not), before
+// them «SxR» (x, X or ×) or just the reps (1 set), and the rest is the exercise (numbers allowed). The same rules as the
+// form (NewSets). null when it is not understood.
+const SET_LINE = /^(.+?)\s+(?:(\d+)[x×](\d+)|(\d+))\s+(\S+?)(?:\s*kg)?$/i;
+const SetLine = NewSets.omit({ habitId: true });
+
+export function parseSetLine(line: string): { exercise: string; sets: number; reps: number; kg: number } | null {
+  const match = SET_LINE.exec(line.trim());
+  if (!match) return null;
+  const [, exercise, sets, reps, single, kg] = match;
+  const parsed = SetLine.safeParse({ exercise, sets: sets ?? "1", reps: reps ?? single, kg });
+  return parsed.success ? parsed.data : null;
+}
+
 export const SetRef = z.object({ habitId: z.uuid(GENERIC_ERROR), id: z.uuid(GENERIC_ERROR) }, GENERIC_ERROR);
 
 const NUMBER = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
@@ -81,6 +95,10 @@ export function groupRuns(sets: WorkoutSet[]): SetGroup[] {
 
 // «3 × 8 · 60 kg».
 export const groupText = (group: SetGroup) => `${formatNumber(group.count)} × ${formatNumber(group.reps)} · ${kgText(group.kg)}`;
+
+// «La última vez, el 9 de diciembre de 2026: 3 × 8 · 60 kg, 1 × 6 · 62,5 kg».
+export const lastTimeText = ({ day, groups }: { day: Day; groups: SetGroup[] }) =>
+  `La última vez, el ${longDay(day)}: ${groups.map(groupText).join(", ")}`;
 
 export type Exercise = { key: string; name: string; sets: WorkoutSet[] };
 

@@ -12,6 +12,7 @@ import {
   exercises,
   formatNumber,
   groupText,
+  lastTimeText,
   NewSets,
   newRecord,
   type Point,
@@ -188,7 +189,7 @@ export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; 
                 </ul>
                 {exercise.lastTime && (
                   <p className="text-sm break-words text-secundario">
-                    {`La última vez, el ${longDay(exercise.lastTime.day)}: ${exercise.lastTime.groups.map(groupText).join(", ")}`}
+                    {lastTimeText(exercise.lastTime)}
                   </p>
                 )}
               </li>

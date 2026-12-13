@@ -4,9 +4,11 @@ import {
   exercises,
   groupRuns,
   groupText,
+  lastTimeText,
   NewSets,
   newRecord,
   parseKg,
+  parseSetLine,
   progression,
   progressionStart,
   progressionSummary,
@@ -318,5 +320,69 @@ describe("newRecord", () => {
     const press = [...times(2, "2026-12-06", "Press", 8, 62.5), set("2026-12-06", "Press", 12, 20)];
     expect(newRecord(press, [set(TODAY, "Press", 10, 59.25)], "Press")).toBeNull();
     expect(newRecord(press, [set(TODAY, "Press", 10, 59.5)], "Press")).toBe("Nuevo récord de 1RM estimado en Press: 79,5 kg");
+  });
+});
+
+describe("parseSetLine (the bot's lines)", () => {
+  it.each([
+    ["press banca 4x8 60", "press banca", 4, 8, 60],
+    ["press banca 4X8 60", "press banca", 4, 8, 60],
+    ["press banca 4×8 60", "press banca", 4, 8, 60],
+    ["press banca 8 60", "press banca", 1, 8, 60],
+    ["press banca 4x8 62,5", "press banca", 4, 8, 62.5],
+    ["press banca 4x8 62.5", "press banca", 4, 8, 62.5],
+    ["press banca 4x8 60kg", "press banca", 4, 8, 60],
+    ["press banca 4x8 62,5kg", "press banca", 4, 8, 62.5],
+    ["press banca 4x8 60 kg", "press banca", 4, 8, 60],
+    ["press banca 4x8 62,5 KG", "press banca", 4, 8, 62.5],
+    ["press banca 4x8 60 Kg", "press banca", 4, 8, 60],
+    ["press inclinado 45 3x10 20", "press inclinado 45", 3, 10, 20],
+    ["remo 10 8 60", "remo 10", 1, 8, 60],
+    ["dominadas 3x10 0", "dominadas", 3, 10, 0],
+    ["  Press  banca\t4x8 60  ", "Press  banca", 4, 8, 60],
+    ["Peso muerto 20x1000 1000", "Peso muerto", 20, 1000, 1000],
+    ["Curl 1x1 0,01", "Curl", 1, 1, 0.01],
+    [`E${"x".repeat(59)} 1x1 0`, `E${"x".repeat(59)}`, 1, 1, 0],
+  ])("«%s» → %s, %i × %i · %s kg", (line, exercise, sets, reps, kg) => {
+    expect(parseSetLine(line)).toEqual({ exercise, sets, reps, kg });
+  });
+
+  it.each([
+    "",
+    "Press banca",
+    "Press banca 60",
+    "4x8 60",
+    "Press banca 4x8",
+    "Press banca 4x8 -60",
+    "Press banca 4x8 62,555",
+    "Press banca 4x8 62.555",
+    "Press banca 21x8 60",
+    "Press banca 0x8 60",
+    "Press banca 4x0 60",
+    "Press banca 0 60",
+    "Press banca 4x1001 60",
+    "Press banca 4x8 1000,01",
+    "Press banca 4x8 1001",
+    "Press banca 4x8 kg",
+    "Press banca 4x8 60 kgs",
+    "Press banca 4x8 60kgkg",
+    "Press banca 4x8 1e2",
+    "Press banca 4*8 60",
+    "Press banca 4,5x8 60",
+    `E${"x".repeat(60)} 4x8 60`,
+  ])("«%s» → null", (line) => {
+    expect(parseSetLine(line)).toBeNull();
+  });
+});
+
+describe("lastTimeText", () => {
+  it("«La última vez, el <fecha larga con año>: <grupos>»", () => {
+    const sets = [...times(3, "2026-02-28", "Remo", 8, 60), set("2026-02-28", "Remo", 6, 62.5)];
+    expect(lastTimeText({ day: "2026-02-28", groups: groupRuns(sets) })).toBe(
+      "La última vez, el 28 de febrero de 2026: 3 × 8 · 60 kg, 1 × 6 · 62,5 kg",
+    );
+    expect(lastTimeText({ day: "2025-12-31", groups: groupRuns([set("2025-12-31", "Fondos", 12, 0)]) })).toBe(
+      "La última vez, el 31 de diciembre de 2025: 1 × 12 · peso corporal",
+    );
   });
 });

@@ -462,6 +462,7 @@
   - «Progresión»: selector de ejercicio y la gráfica de los últimos 12 meses (una sesión sola = un punto sin línea), con resumen y «Ver datos».
   - «Récords»: las 4 pizarras con fecha; al apuntar una serie que bate un récord, «Nuevo récord: …» en `role="status"`.
 - [ ] **T43: El bot con todo lo nuevo (la aceptación va primero, con el simulador):**
+  - **Arbitraje r1 (BLOQUEO de Develop, fallo del diseño de T40):** el bot no sabía de qué hábito es lo pendiente mientras se escribe texto libre. Opción A: migración nueva con `telegram_pending_habit(p_secret, p_chat_id) returns uuid` (solo lectura, no cambia ninguna RPC), en dos fases; el `db push` espera el OK del humano. «↩️ Deshacer la última» lleva `u:<setId>`; «Nuevo récord» como mucho uno por ejercicio.
   - El menú del hábito muestra la descripción y las estadísticas según el objetivo (las mismas funciones que la web), y añade «🏋️ Series», «📝 Descripción» y «🎯 Objetivo» (botones 1-7).
   - Series: «Escribe cada serie en una línea: ejercicio, series x repeticiones y kg. Ejemplo: press banca 4x8 60». Formatos `press banca 4x8 60`, `press banca 8 60` (una serie), `60kg`/`62,5`, varias líneas por mensaje; una línea que no se entiende → ayuda con el ejemplo, sin apuntar esa línea. Tras apuntar: las series de hoy de ese ejercicio, «La última vez», «Nuevo récord» si lo hay, y «↩️ Deshacer la última» / «✅ Terminar».
   - Cualquier comando y `/cancelar` terminan lo pendiente (como en T28). `/ayuda` lo explica. Errores de RPC → mensaje genérico en español y el webhook sigue devolviendo 200.

@@ -11,12 +11,43 @@ import {
   shownMonth,
   WEEKDAY_LETTERS,
 } from "@/lib/dates";
-import { COLOR_IDS, DUPLICATE_HABIT, HABIT_COLORS, HABIT_GONE, HABIT_LIMIT, HabitName, OUT_OF_RANGE } from "@/lib/habits";
-import { habitStats } from "@/lib/streak";
+import {
+  COLOR_IDS,
+  DESCRIPTION_MAX,
+  DESCRIPTION_TOO_LONG,
+  DUPLICATE_HABIT,
+  HABIT_COLORS,
+  HABIT_GONE,
+  HABIT_LIMIT,
+  HabitDescription,
+  HabitName,
+  OUT_OF_RANGE,
+} from "@/lib/habits";
+import { EVERY_DAY, habitStats } from "@/lib/streak";
+import {
+  type WorkoutSet,
+  exerciseKey,
+  groupText,
+  lastTimeText,
+  newRecord,
+  parseSetLine,
+  SET_LIMIT,
+  todaysExercises,
+} from "@/lib/workout";
 
 // The bot's RPCs (supabase/migrations/*_telegram*.sql), already bound to the bot secret.
 export type TodayRow = { habit_id: string; name: string; color: string; done: boolean; today: string };
-export type HabitRow = { habit_id: string; name: string; color: string; days: Day[]; today: Day };
+export type HabitRow = {
+  habit_id: string;
+  name: string;
+  color: string;
+  description: string | null;
+  weekly_target: number;
+  days: Day[];
+  today: Day;
+};
+// A set of the pending habit (telegram_exercise_log), with the link's today.
+export type LogRow = WorkoutSet & { today: Day };
 export type BotRpc = {
   link(code: string, chatId: number): Promise<string>;
   unlink(chatId: number): Promise<string>;
@@ -31,8 +62,19 @@ export type BotRpc = {
   createHabit(chatId: number, color: string): Promise<string>;
   startRename(chatId: number, habitId: string): Promise<string>;
   renameHabit(chatId: number, name: string): Promise<string>;
-  // 'create' or 'rename' while the chat waits for a name (or a color), null otherwise (also when it expired).
+  setWeeklyTarget(chatId: number, habitId: string, target: number): Promise<string>;
+  startDescribe(chatId: number, habitId: string): Promise<string>;
+  describeHabit(chatId: number, text: string): Promise<string>;
+  startSets(chatId: number, habitId: string): Promise<string>;
+  addSets(chatId: number, exercise: string, sets: number, reps: number, kg: number): Promise<string>;
+  undoSet(chatId: number, setId: string): Promise<string>;
+  // Every set of the exercise (case-insensitive) on the pending habit, oldest first.
+  exerciseLog(chatId: number, exercise: string): Promise<LogRow[]>;
+  // 'create', 'rename', 'describe' or 'sets' while the chat waits for a text (or a color), null otherwise (also when
+  // it expired).
   pendingAction(chatId: number): Promise<string | null>;
+  // The habit of what is pending, while it is still the linked user's; null otherwise.
+  pendingHabit(chatId: number): Promise<string | null>;
   cancel(chatId: number): Promise<void>;
 };
 // What a BotRpc throws when the RPC fails: the user gets the generic message, never the raw error.
@@ -51,9 +93,10 @@ const HELP = [
   "Esto es lo que puedo hacer:",
   "/hoy: tus hábitos de hoy, para marcarlos o desmarcarlos",
   "/habitos: tus hábitos con sus estadísticas y su historial, para marcar días, renombrarlos o borrarlos",
+  "En /habitos, el menú de cada hábito: 🏋️ Series para apuntar tu entrenamiento, 📝 Descripción y 🎯 Objetivo semanal",
   "/nuevo <nombre>: crea un hábito",
   "/ejemplo: carga los datos de ejemplo si aún no tienes hábitos",
-  "/cancelar: cancela lo que estés haciendo (crear o renombrar un hábito)",
+  "/cancelar: cancela lo que estés haciendo (crear o renombrar un hábito, apuntar series o escribir una descripción)",
   "/vincular <código>: vincula tu cuenta de Inercia con el código de la app",
   "/desvincular: desvincula tu cuenta",
   "/ayuda: esta lista",
@@ -61,6 +104,9 @@ const HELP = [
 const EMPTY_LIST = "Aún no tienes hábitos. Crea el primero en la app o carga los datos de ejemplo.";
 const ASK_NAME = "Escribe el nombre del hábito nuevo.";
 const NO_PENDING_COLOR = "No hay ningún hábito por crear. Envía /nuevo.";
+const ASK_SETS = "Escribe cada serie en una línea: ejercicio, series x repeticiones y kg. Ejemplo: press banca 4x8 60";
+const SET_GONE = "Esa serie ya no está.";
+const DESCRIPTION_TOO_LONG_TEXT = `${DESCRIPTION_TOO_LONG}.`;
 // The palette's buttons, in the web's order.
 const COLOR_EMOJI = { red: "🔴", orange: "🟠", amber: "🟡", green: "🟢", blue: "🔵", violet: "🟣" } satisfies Record<
   (typeof COLOR_IDS)[number],
@@ -87,7 +133,9 @@ const CallbackData = z.union([
   z.tuple([z.literal("h"), Id]),
   z.tuple([z.literal("x"), Id]),
   z.tuple([z.literal("k"), z.enum(COLOR_IDS)]),
-  z.tuple([z.enum(["r", "y"]), Id]),
+  // r rename, y delete, o target screen, e describe, a log sets, f finish logging, u undo a set (its id, not the habit's).
+  z.tuple([z.enum(["r", "y", "o", "e", "a", "f", "u"]), Id]),
+  z.tuple([z.literal("w"), Id, z.enum(["1", "2", "3", "4", "5", "6", "7"])]),
   z.tuple([z.literal("m"), Id, z.string().refine((month) => isValidDay(`${month}-01`))]),
   z.tuple([z.literal("d"), Id, z.string().refine(isValidDay), Flag]),
   z.tuple([z.enum(["l", "s", NOOP])]),
@@ -189,10 +237,20 @@ async function onCommand(name: string, arg: string, chatId: number, rpc: BotRpc)
   return { text: HELP };
 }
 
-// Free text: the name the chat is waiting for, or the help when it waits for nothing (or it expired).
+// Free text: what the chat is waiting for (a name, a description or sets), or the help when it waits for nothing (or
+// it expired).
 async function onText(text: string, chatId: number, rpc: BotRpc): Promise<View> {
   const pending = await rpc.pendingAction(chatId);
   if (pending === "create") return startCreate(text, chatId, rpc);
+  if (pending === "describe" || pending === "sets") {
+    const habitId = await rpc.pendingHabit(chatId);
+    // The habit was deleted meanwhile: nothing is left to do with it.
+    if (!habitId) {
+      await rpc.cancel(chatId);
+      return { text: HABIT_GONE };
+    }
+    return pending === "describe" ? describe(text, habitId, chatId, rpc) : logSets(text, habitId, chatId, rpc);
+  }
   if (pending !== "rename") return { text: HELP };
   const parsed = HabitName.safeParse(text);
   // A rejected name keeps the rename pending: the next text tries again.
@@ -200,6 +258,71 @@ async function onText(text: string, chatId: number, rpc: BotRpc): Promise<View> 
   const result = await rpc.renameHabit(chatId, parsed.data);
   if (result === "ok") return { text: `Hábito renombrado a «${parsed.data}».` };
   return { text: result === "no_pending" ? HELP : statusText(result) };
+}
+
+// The description, flattened to one line (any run of whitespace is a space) and trimmed; «-» deletes it. A rejected
+// text keeps it pending: the next text tries again.
+async function describe(text: string, habitId: string, chatId: number, rpc: BotRpc): Promise<View> {
+  const flat = flatten(text);
+  if (!HabitDescription.safeParse(flat).success) return { text: DESCRIPTION_TOO_LONG_TEXT };
+  const result = await rpc.describeHabit(chatId, flat);
+  if (result === "invalid") return { text: DESCRIPTION_TOO_LONG_TEXT };
+  if (result !== "ok") return { text: result === "no_pending" ? HELP : statusText(result) };
+  const row = (await rpc.habits(chatId)).find((r) => r.habit_id === habitId);
+  if (!row) return { text: HABIT_GONE };
+  const menu = menuView(row);
+  const notice = flat === "" || flat === "-" ? "Descripción borrada." : "Descripción guardada.";
+  return { ...menu, text: `${notice}\n\n${menu.text}` };
+}
+
+// Each line is one entry of sets, checked before the RPC (the DB's numeric(6,2) would round the kg silently). A line
+// that is not understood, or past the limit, is not logged; the others are. Then, per exercise logged: its sets of
+// today, «La última vez» and the record it beats, if any (the web's functions).
+async function logSets(text: string, habitId: string, chatId: number, rpc: BotRpc): Promise<View> {
+  const notes: string[] = [];
+  // Sets logged per exercise (by key), in the order of the message.
+  const logged = new Map<string, { name: string; count: number }>();
+  let lastKey: string | null = null;
+  for (const line of text.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    const entry = parseSetLine(line);
+    const result = entry ? await rpc.addSets(chatId, entry.exercise, entry.sets, entry.reps, entry.kg) : "invalid";
+    if (entry && result === "ok") {
+      const key = exerciseKey(entry.exercise);
+      logged.set(key, { name: entry.exercise, count: (logged.get(key)?.count ?? 0) + entry.sets });
+      lastKey = key;
+    } else if (result === "invalid") {
+      notes.push(`No he entendido «${line}». Escribe, por ejemplo: press banca 4x8 60`);
+    } else if (result === "limit") {
+      notes.push(SET_LIMIT);
+    } else {
+      return { text: result === "no_pending" ? HELP : statusText(result) };
+    }
+  }
+
+  const blocks: string[] = [];
+  let undoId: string | null = null;
+  for (const [key, { name, count }] of logged) {
+    const log = await rpc.exerciseLog(chatId, name);
+    const today = todaysExercises(log, log[0]?.today ?? "")[0];
+    if (!today) continue;
+    if (key === lastKey) undoId = log.at(-1)?.id ?? null;
+    const record = newRecord(log.slice(0, -count), log.slice(-count), today.name);
+    blocks.push(
+      [
+        `${today.name} hoy: ${today.groups.map(groupText).join(", ")}`,
+        ...(today.lastTime ? [lastTimeText(today.lastTime)] : []),
+        ...(record ? [record] : []),
+      ].join("\n"),
+    );
+  }
+  // Logged, but the habit was deleted right after: its sets went with it.
+  if (logged.size > 0 && blocks.length === 0) return { text: HABIT_GONE };
+
+  const finish = button("✅ Terminar", `f:${habitId}`);
+  return {
+    text: [...notes, ...blocks].join("\n\n") || ASK_SETS,
+    reply_markup: { inline_keyboard: [undoId ? [button("↩️ Deshacer la última", `u:${undoId}`), finish] : [finish]] },
+  };
 }
 
 // First step of a new habit: with a name (validated and trimmed like the web's, S-3), the palette; without one, ask
@@ -251,6 +374,30 @@ async function onCallback(data: Callback, chatId: number, rpc: BotRpc): Promise<
       const row = (await rpc.habits(chatId)).find((r) => r.habit_id === data[1]);
       return row ? { view: { text: `Escribe el nuevo nombre de «${row.name}».` } } : { answer: HABIT_GONE };
     }
+    case "w": {
+      const [, habitId, target] = data;
+      const result = await rpc.setWeeklyTarget(chatId, habitId, Number(target));
+      if (result !== "ok") return { answer: statusText(result) };
+      const row = (await rpc.habits(chatId)).find((r) => r.habit_id === habitId);
+      return row ? { answer: "Objetivo guardado.", view: menuView(row) } : { answer: HABIT_GONE };
+    }
+    case "e": {
+      const result = await rpc.startDescribe(chatId, data[1]);
+      if (result !== "ok") return { answer: statusText(result) };
+      const row = (await rpc.habits(chatId)).find((r) => r.habit_id === data[1]);
+      if (!row) return { answer: HABIT_GONE };
+      return { view: { text: `Escribe la descripción de «${row.name}» (hasta ${DESCRIPTION_MAX} caracteres). Escribe «-» para borrarla.` } };
+    }
+    case "a": {
+      const result = await rpc.startSets(chatId, data[1]);
+      if (result !== "ok") return { answer: statusText(result) };
+      return { view: { text: ASK_SETS, reply_markup: { inline_keyboard: [[button("✅ Terminar", `f:${data[1]}`)]] } } };
+    }
+    case "u": {
+      const result = await rpc.undoSet(chatId, data[1]);
+      if (result === "ok") return { answer: "Serie borrada." };
+      return { answer: result === "not_found" || result === "no_pending" ? SET_GONE : statusText(result) };
+    }
     case "s": {
       const result = await rpc.loadSample(chatId);
       if (result !== "ok" && result !== "not_empty") return { answer: statusText(result) };
@@ -260,13 +407,18 @@ async function onCallback(data: Callback, chatId: number, rpc: BotRpc): Promise<
       const rows = await rpc.habits(chatId);
       return rows.length > 0 || (await isLinked(rpc, chatId)) ? { view: listView(rows) } : { answer: LINK_FIRST };
     }
+    case "f":
     case "h":
+    case "o":
     case "m":
     case "x": {
+      // «✅ Terminar»: ends the logging, then the habit's menu.
+      if (data[0] === "f") await rpc.cancel(chatId);
       const rows = await rpc.habits(chatId);
       const row = rows.find((r) => r.habit_id === data[1]);
       if (!row) return { answer: rows.length > 0 || (await isLinked(rpc, chatId)) ? HABIT_GONE : LINK_FIRST };
-      if (data[0] === "h") return { view: menuView(row) };
+      if (data[0] === "h" || data[0] === "f") return { view: menuView(row) };
+      if (data[0] === "o") return { view: targetView(row) };
       if (data[0] === "x") return { view: confirmDeleteView(row) };
       // A month outside 2000-01…the link's month is not shown.
       return shownMonth(data[2], row.today) === data[2] ? { view: calendarView(row, data[2]) } : {};
@@ -291,9 +443,12 @@ function statusText(status: string): string {
 
 const button = (text: string, callback_data: string): Button => ({ text, callback_data });
 
-// «<name>\nRacha actual: 3 días\nMejor racha: 5 días\nÚltimos 30 días: 27 %», the web's stats with the link's today.
-const statsBlock = (row: HabitRow) =>
-  [row.name, ...habitStats(row.days, row.today).map(([label, value]) => `${label}: ${value}`)].join("\n");
+// «Racha actual: 3 días», «Mejor racha: 5 días», «Últimos 30 días: 27 %» (or, below 7 days a week, «2 semanas»,
+// «3 semanas», «Esta semana: 1/3»): the web's stats with the link's today.
+const statLines = (row: HabitRow) =>
+  habitStats(row.days, row.today, row.weekly_target).map(([label, value]) => `${label}: ${value}`);
+const statsBlock = (row: HabitRow) => [row.name, ...statLines(row)].join("\n");
+const flatten = (text: string) => text.replace(/\s+/g, " ").trim();
 
 // Every habit with its stats and a button to its menu. With many habits the text is cut to fit Telegram's limit;
 // the buttons still list them all.
@@ -319,19 +474,33 @@ const paletteView = (name: string): View => ({
   },
 });
 
+// The name, its description in one line (if any) and the stats.
 function menuView(row: HabitRow): View {
   const id = row.habit_id;
   return {
-    text: statsBlock(row),
+    text: [row.name, ...(row.description ? [flatten(row.description)] : []), ...statLines(row)].join("\n"),
     reply_markup: {
       inline_keyboard: [
         [button("📅 Historial", `m:${id}:${row.today.slice(0, 7)}`)],
+        [button("🏋️ Series", `a:${id}`), button("📝 Descripción", `e:${id}`), button("🎯 Objetivo", `o:${id}`)],
         [button("✏️ Renombrar", `r:${id}`), button("🗑️ Borrar", `x:${id}`)],
         [button("⬅️ Volver", "l")],
       ],
     },
   };
 }
+
+// «Todos los días» is 7; «⬅️ Volver» goes back to the menu without changes.
+const targetView = (row: HabitRow): View => ({
+  text: `¿Cuántos días por semana quieres cumplir «${row.name}»?`,
+  reply_markup: {
+    inline_keyboard: [
+      [button("Todos los días", `w:${row.habit_id}:${EVERY_DAY}`)],
+      ...[[1, 2, 3], [4, 5, 6]].map((targets) => targets.map((n) => button(String(n), `w:${row.habit_id}:${n}`))),
+      [button("⬅️ Volver", `h:${row.habit_id}`)],
+    ],
+  },
+});
 
 const confirmDeleteView = (row: HabitRow): View => ({
   text: `¿Borrar «${row.name}» y todo su historial?`,

@@ -4,7 +4,7 @@ import { calendarView } from "@/lib/telegram-bot";
 // The bot's real history message for the landing's sample habit: its stats and the month as a keyboard. A picture,
 // hidden from assistive tech (the caption says what it is) and without controls.
 const view = calendarView(
-  { habit_id: "ejemplo", name: SAMPLE.name, color: SAMPLE.color, days: SAMPLE.marked, today: SAMPLE.today },
+  { habit_id: "ejemplo", name: SAMPLE.name, color: SAMPLE.color, description: null, weekly_target: 7, days: SAMPLE.marked, today: SAMPLE.today },
   SAMPLE.today.slice(0, 7),
 );
 const rows = view.reply_markup?.inline_keyboard ?? [];

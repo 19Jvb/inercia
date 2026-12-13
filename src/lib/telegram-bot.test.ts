@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { type BotRpc, BotRpcError, type HabitRow, type TelegramApi, type TodayRow, handleUpdate } from "@/lib/telegram-bot";
+import {
+  type BotRpc,
+  BotRpcError,
+  type HabitRow,
+  type LogRow,
+  type TelegramApi,
+  type TodayRow,
+  handleUpdate,
+} from "@/lib/telegram-bot";
 
 const CHAT = 8_123_456_789_012_345;
 const ID_A = "3f1c2a4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b";
@@ -16,12 +24,15 @@ const GONE = "Ese hábito ya no existe.";
 const OUT_OF_RANGE = "Solo puedes marcar días desde el 1 de enero de 2000 hasta hoy.";
 const TODAY = "2026-11-27";
 
-const habit = (habit_id: string, name: string, days: string[] = [], today = TODAY): HabitRow => ({
+const habit = (habit_id: string, name: string, days: string[] = [], today = TODAY, more: Partial<HabitRow> = {}): HabitRow => ({
   habit_id,
   name,
   color: "teal",
+  description: null,
+  weekly_target: 7,
   days,
   today,
+  ...more,
 });
 
 const row = (habit_id: string, name: string, done: boolean, today = "2026-11-27"): TodayRow => ({
@@ -49,7 +60,15 @@ function setup(rpc: Partial<BotRpc> = {}) {
       createHabit: vi.fn(rpc.createHabit ?? (async () => "ok")),
       startRename: vi.fn(rpc.startRename ?? (async () => "ok")),
       renameHabit: vi.fn(rpc.renameHabit ?? (async () => "ok")),
+      setWeeklyTarget: vi.fn(rpc.setWeeklyTarget ?? (async () => "ok")),
+      startDescribe: vi.fn(rpc.startDescribe ?? (async () => "ok")),
+      describeHabit: vi.fn(rpc.describeHabit ?? (async () => "ok")),
+      startSets: vi.fn(rpc.startSets ?? (async () => "ok")),
+      addSets: vi.fn(rpc.addSets ?? (async () => "ok")),
+      undoSet: vi.fn(rpc.undoSet ?? (async () => "ok")),
+      exerciseLog: vi.fn(rpc.exerciseLog ?? (async (): Promise<LogRow[]> => [])),
       pendingAction: vi.fn(rpc.pendingAction ?? (async (): Promise<string | null> => null)),
+      pendingHabit: vi.fn(rpc.pendingHabit ?? (async (): Promise<string | null> => null)),
       cancel: vi.fn(rpc.cancel ?? (async () => {})),
     },
     telegram: vi.fn<TelegramApi>(async () => {}),
@@ -382,6 +401,11 @@ const AGUA_MENU = {
     inline_keyboard: [
       [{ text: "📅 Historial", callback_data: `m:${ID_A}:2026-11` }],
       [
+        { text: "🏋️ Series", callback_data: `a:${ID_A}` },
+        { text: "📝 Descripción", callback_data: `e:${ID_A}` },
+        { text: "🎯 Objetivo", callback_data: `o:${ID_A}` },
+      ],
+      [
         { text: "✏️ Renombrar", callback_data: `r:${ID_A}` },
         { text: "🗑️ Borrar", callback_data: `x:${ID_A}` },
       ],
@@ -451,7 +475,7 @@ describe("handleUpdate: /habitos", () => {
 });
 
 describe("handleUpdate: menú del hábito, lista y datos de ejemplo", () => {
-  it("h:<id> → edita con el nombre, las estadísticas y «📅 Historial» (mes de hoy), «✏️ Renombrar», «🗑️ Borrar» y «⬅️ Volver»", async () => {
+  it("h:<id> → edita con el nombre, las estadísticas y «📅 Historial» (mes de hoy), «🏋️ Series», «📝 Descripción», «🎯 Objetivo», «✏️ Renombrar», «🗑️ Borrar» y «⬅️ Volver»", async () => {
     const { answer, edit } = await press(`h:${ID_A}`, { habits: both });
     expect(answer).toEqual({ callback_query_id: "cb-1" });
     expect(edit).toEqual({ chat_id: CHAT, message_id: 42, ...AGUA_MENU });
@@ -941,4 +965,373 @@ describe("handleUpdate: S-1 en T28", () => {
     await handleUpdate(callback(data), t.deps);
     expect(t.sent()).toEqual([{ method: "answerCallbackQuery", body: { callback_query_id: "cb-1", text: GENERIC } }]);
   });
+});
+
+// ---------------------------------------------------------------- T43: objetivo, descripción y series
+
+const ASK_SETS = "Escribe cada serie en una línea: ejercicio, series x repeticiones y kg. Ejemplo: press banca 4x8 60";
+const UNDO = "↩️ Deshacer la última";
+const DONE = "✅ Terminar";
+const notUnderstood = (line: string) => `No he entendido «${line}». Escribe, por ejemplo: press banca 4x8 60`;
+const SET_LIMIT = "Has llegado al máximo de 100 series de este hábito por hoy.";
+const DESC_TOO_LONG = "La descripción admite 280 caracteres como máximo.";
+const SET_1 = "5b8e7c6a-1d2f-4a3b-8c9d-0e1f2a3b4c5d";
+// Two marked days in each of the two weeks before today's (2026-11-27 is a Friday) and one this week.
+const GYM_DAYS = ["2026-11-10", "2026-11-12", "2026-11-17", "2026-11-19", "2026-11-23"];
+const GYM = habit(ID_A, "Gimnasio", GYM_DAYS, TODAY, { weekly_target: 2, description: "Pierna  y\n\nempuje\tlos lunes" });
+const GYM_STATS = ["Racha actual: 2 semanas", "Mejor racha: 2 semanas", "Esta semana: 1/2"];
+const bytes = (data: string) => new TextEncoder().encode(data).length;
+
+describe("T43: estadísticas según el objetivo y menú", () => {
+  it("/habitos: objetivo < 7 en semanas y «Esta semana: N/M»; objetivo 7 como siempre; la lista no muestra la descripción", async () => {
+    const { body } = await reply("/habitos", { habits: async () => [GYM, LEER] });
+    expect(body.text).toBe(`Tus hábitos:\n\nGimnasio\n${GYM_STATS.join("\n")}\n\n${LEER_STATS}`);
+  });
+
+  it("h:<id> → la descripción aplanada en su línea, bajo el nombre; las estadísticas en semanas; callback_data ≤ 64 bytes", async () => {
+    const { edit } = await press(`h:${ID_A}`, { habits: async () => [GYM] });
+    expect(String(edit?.text).split("\n")).toEqual(["Gimnasio", "Pierna y empuje los lunes", ...GYM_STATS]);
+    const buttons = keyboardOf(edit!).flat();
+    expect(buttons.map((b) => b.text)).toEqual(["📅 Historial", "🏋️ Series", "📝 Descripción", "🎯 Objetivo", "✏️ Renombrar", "🗑️ Borrar", "⬅️ Volver"]);
+    for (const b of buttons) expect(bytes(b.callback_data)).toBeLessThanOrEqual(64);
+    // «🏋️» with U+FE0F; «📝» and «🎯» without it.
+    expect([...buttons[1].text.split(" ")[0]].map((c) => c.codePointAt(0))).toEqual([0x1f3cb, 0xfe0f]);
+    expect([...buttons[2].text.split(" ")[0]]).toHaveLength(1);
+    expect([...buttons[3].text.split(" ")[0]]).toHaveLength(1);
+  });
+});
+
+describe("T43: «🎯 Objetivo» (o: y w:)", () => {
+  it("o:<id> → edita a la pregunta con «Todos los días» (w:<id>:7), «1»…«6» (w:<id>:n) y «⬅️ Volver» (h:<id>)", async () => {
+    const { answer, edit } = await press(`o:${ID_A}`, { habits: both });
+    expect(answer).toEqual({ callback_query_id: "cb-1" });
+    expect(edit?.text).toBe("¿Cuántos días por semana quieres cumplir «Agua»?");
+    expect(keyboardOf(edit!)).toEqual([
+      [{ text: "Todos los días", callback_data: `w:${ID_A}:7` }],
+      [1, 2, 3].map((n) => ({ text: String(n), callback_data: `w:${ID_A}:${n}` })),
+      [4, 5, 6].map((n) => ({ text: String(n), callback_data: `w:${ID_A}:${n}` })),
+      [{ text: "⬅️ Volver", callback_data: `h:${ID_A}` }],
+    ]);
+  });
+
+  it.each([
+    ["otro id", [LEER], "linked", GONE],
+    ["sin vínculo", [], "not_linked", LINK_FIRST],
+  ])("o:<id> con %s → lo dice y no edita", async (_, rows, linked, text) => {
+    const { answer, edit } = await press(`o:${ID_A}`, { habits: async () => rows, status: async () => linked });
+    expect(answer).toEqual({ callback_query_id: "cb-1", text });
+    expect(edit).toBeUndefined();
+  });
+
+  it.each([["3", 3], ["7", 7]])("w:<id>:%s → telegram_set_weekly_target(%i), «Objetivo guardado.» y el menú recalculado", async (n, target) => {
+    const { answer, edit, deps } = await press(`w:${ID_A}:${n}`, { habits: async () => [{ ...GYM, weekly_target: target }] });
+    expect(deps.rpc.setWeeklyTarget).toHaveBeenCalledWith(CHAT, ID_A, target);
+    expect(answer).toEqual({ callback_query_id: "cb-1", text: "Objetivo guardado." });
+    expect(String(edit?.text).split("\n").at(-1)).toBe(target === 7 ? "Últimos 30 días: 17\u00a0%" : "Esta semana: 1/3");
+  });
+
+  it.each([
+    ["not_found", GONE],
+    ["not_linked", LINK_FIRST],
+    ["invalid", GENERIC],
+  ])("w: → %s → lo dice y no edita", async (result, text) => {
+    const { answer, edit, deps } = await press(`w:${ID_A}:3`, { setWeeklyTarget: async () => result });
+    expect(answer).toEqual({ callback_query_id: "cb-1", text });
+    expect(edit).toBeUndefined();
+    expect(deps.rpc.habits).not.toHaveBeenCalled();
+  });
+
+  it.each([`w:${ID_A}:0`, `w:${ID_A}:8`, `w:${ID_A}`, `w:x:3`, `o:${ID_A}:1`, "u:no-uuid", `a:${ID_A}:x`])("«%s» mal formado → nada", async (data) => {
+    const t = setup();
+    await handleUpdate(callback(data), t.deps);
+    expect(t.rpcCalls()).toBe(0);
+    expect(t.sent()).toEqual([]);
+  });
+});
+
+describe("T43: «📝 Descripción» (e: y el texto)", () => {
+  it("e:<id> → telegram_start_describe y edita a la pregunta", async () => {
+    const { edit, deps } = await press(`e:${ID_A}`, { habits: both });
+    expect(deps.rpc.startDescribe).toHaveBeenCalledWith(CHAT, ID_A);
+    expect(edit?.text).toBe("Escribe la descripción de «Agua» (hasta 280 caracteres). Escribe «-» para borrarla.");
+    expect(edit?.reply_markup).toBeUndefined();
+  });
+
+  it.each([
+    ["not_found", GONE],
+    ["not_linked", LINK_FIRST],
+  ])("e: → %s → lo dice y no edita", async (result, text) => {
+    const { answer, edit } = await press(`e:${ID_A}`, { startDescribe: async () => result });
+    expect(answer).toEqual({ callback_query_id: "cb-1", text });
+    expect(edit).toBeUndefined();
+  });
+
+  const describing = (rpc: Partial<BotRpc> = {}) => ({
+    pendingAction: async () => "describe",
+    pendingHabit: async () => ID_A,
+    habits: async () => [{ ...GYM, description: "Pierna y empuje" }],
+    ...rpc,
+  });
+
+  it("el texto se aplana y se guarda: «Descripción guardada.» y, debajo, el menú con sus botones", async () => {
+    const { body, deps } = await reply("  Pierna \n\n y   empuje  ", describing());
+    expect(deps.rpc.describeHabit).toHaveBeenCalledWith(CHAT, "Pierna y empuje");
+    expect(String(body.text).split("\n")).toEqual(["Descripción guardada.", "", "Gimnasio", "Pierna y empuje", ...GYM_STATS]);
+    expect(keyboardOf(body)[1].map((b) => b.text)).toEqual(["🏋️ Series", "📝 Descripción", "🎯 Objetivo"]);
+  });
+
+  it("«-» → «Descripción borrada.» y el menú sin ella", async () => {
+    const { body, deps } = await reply("-", describing({ habits: async () => [GYM_NO_DESC] }));
+    expect(deps.rpc.describeHabit).toHaveBeenCalledWith(CHAT, "-");
+    expect(String(body.text).split("\n")).toEqual(["Descripción borrada.", "", "Gimnasio", ...GYM_STATS]);
+  });
+
+  it("280 caracteres se guardan; 281 → el aviso sin llamar a la RPC (sigue pendiente)", async () => {
+    const ok = await reply("d".repeat(280), describing());
+    expect(ok.deps.rpc.describeHabit).toHaveBeenCalledWith(CHAT, "d".repeat(280));
+    const long = await reply(`${"d".repeat(280)}x`, describing());
+    expect(long.body.text).toBe(DESC_TOO_LONG);
+    expect(long.deps.rpc.describeHabit).not.toHaveBeenCalled();
+    expect(long.deps.rpc.cancel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["invalid", DESC_TOO_LONG],
+    ["not_found", GONE],
+    ["not_linked", LINK_FIRST],
+  ])("telegram_describe_habit → %s → «%s»", async (result, text) => {
+    expect((await reply("Algo", describing({ describeHabit: async () => result }))).body).toEqual({ chat_id: CHAT, text });
+  });
+
+  it("el hábito se borró (pendingHabit null) → cancela lo pendiente y «Ese hábito ya no existe.», sin guardar", async () => {
+    const { body, deps } = await reply("Tarde", describing({ pendingHabit: async () => null }));
+    expect(body).toEqual({ chat_id: CHAT, text: GONE });
+    expect(deps.rpc.cancel).toHaveBeenCalledWith(CHAT);
+    expect(deps.rpc.describeHabit).not.toHaveBeenCalled();
+  });
+
+  it("el hábito desaparece tras guardar → «Ese hábito ya no existe.»", async () => {
+    expect((await reply("Algo", describing({ habits: async () => [] }))).body.text).toBe(GONE);
+  });
+});
+
+const GYM_NO_DESC = { ...GYM, description: null };
+
+// The pending habit's sets, kept in memory like workout_sets: telegram_add_sets appends, the log filters by exercise.
+function gym(initial: Omit<LogRow, "id" | "today">[] = [], rpc: Partial<BotRpc> = {}) {
+  let n = 0;
+  const sets: LogRow[] = initial.map((s) => ({ ...s, id: `0000000${n++}-0000-4000-8000-000000000000`, today: TODAY }));
+  return {
+    pendingAction: async () => "sets",
+    pendingHabit: async () => ID_A,
+    addSets: async (_: number, exercise: string, count: number, reps: number, kg: number) => {
+      for (let i = 0; i < count; i++) {
+        sets.push({ id: `${String(n++).padStart(8, "0")}-0000-4000-8000-000000000000`, day: TODAY, exercise, reps, kg, today: TODAY });
+      }
+      return "ok";
+    },
+    exerciseLog: async (_: number, exercise: string) => sets.filter((s) => s.exercise.toLowerCase() === exercise.toLowerCase()),
+    ...rpc,
+  };
+}
+
+describe("T43: «🏋️ Series» (a:, el texto, u: y f:)", () => {
+  it("a:<id> → telegram_start_sets y edita a la instrucción con «✅ Terminar» (f:<id>)", async () => {
+    const { edit, deps } = await press(`a:${ID_A}`);
+    expect(deps.rpc.startSets).toHaveBeenCalledWith(CHAT, ID_A);
+    expect(edit).toEqual({
+      chat_id: CHAT,
+      message_id: 42,
+      text: ASK_SETS,
+      reply_markup: { inline_keyboard: [[{ text: DONE, callback_data: `f:${ID_A}` }]] },
+    });
+  });
+
+  it.each([
+    ["not_found", GONE],
+    ["not_linked", LINK_FIRST],
+  ])("a: → %s → lo dice y no edita", async (result, text) => {
+    const { answer, edit } = await press(`a:${ID_A}`, { startSets: async () => result });
+    expect(answer).toEqual({ callback_query_id: "cb-1", text });
+    expect(edit).toBeUndefined();
+  });
+
+  it("una línea → telegram_add_sets con lo leído; «<Ejercicio> hoy: …», [«↩️ Deshacer la última» u:<id de la última serie>, «✅ Terminar» f:<hábito>]", async () => {
+    const { body, deps } = await reply("Press banca 4x8 62,5kg", gym());
+    expect(deps.rpc.addSets).toHaveBeenCalledWith(CHAT, "Press banca", 4, 8, 62.5);
+    expect(deps.rpc.exerciseLog).toHaveBeenCalledWith(CHAT, "Press banca");
+    expect(body.text).toBe("Press banca hoy: 4 × 8 · 62,5 kg");
+    const last = (await deps.rpc.exerciseLog.mock.results[0].value as LogRow[]).at(-1)!.id;
+    expect(keyboardOf(body)).toEqual([[{ text: UNDO, callback_data: `u:${last}` }, { text: DONE, callback_data: `f:${ID_A}` }]]);
+    for (const b of keyboardOf(body).flat()) expect(bytes(b.callback_data)).toBeLessThanOrEqual(64);
+  });
+
+  it("«La última vez, el <fecha>» del día anterior más reciente, grupos de hoy con lo de antes, 0 kg = «peso corporal»", async () => {
+    const before = [
+      { day: "2026-11-10", exercise: "press banca", reps: 8, kg: 55 },
+      { day: "2026-11-20", exercise: "press banca", reps: 8, kg: 60 },
+      { day: "2026-11-20", exercise: "press banca", reps: 8, kg: 60 },
+      { day: "2026-11-20", exercise: "press banca", reps: 6, kg: 62.5 },
+      { day: TODAY, exercise: "press banca", reps: 10, kg: 20 },
+      { day: "2026-11-20", exercise: "Dominadas", reps: 10, kg: 0 },
+    ];
+    const { body } = await reply("Press banca 2x8 60\nDominadas 3x8 0", gym(before));
+    expect(String(body.text).split("\n")).toEqual([
+      "Press banca hoy: 1 × 10 · 20 kg, 2 × 8 · 60 kg",
+      "La última vez, el 20 de noviembre de 2026: 2 × 8 · 60 kg, 1 × 6 · 62,5 kg",
+      "",
+      "Dominadas hoy: 3 × 8 · peso corporal",
+      "La última vez, el 20 de noviembre de 2026: 1 × 10 · peso corporal",
+    ]);
+  });
+
+  it("«Nuevo récord …»: como mucho uno por ejercicio (el primero en el orden de la web); la primera serie de un ejercicio nuevo y empatar no lo anuncian", async () => {
+    const before = [
+      { day: "2026-11-20", exercise: "Press banca", reps: 8, kg: 60 },
+      { day: "2026-11-20", exercise: "Dominadas", reps: 12, kg: 0 },
+    ];
+    const { body } = await reply("Press banca 1x8 62,5\nRemo 1x10 40\nDominadas 1x12 0", gym(before));
+    const lines = String(body.text).split("\n");
+    expect(lines.filter((l) => l.startsWith("Nuevo récord"))).toEqual(["Nuevo récord de peso máximo en Press banca: 62,5 kg × 8"]);
+    expect(lines.indexOf("Nuevo récord de peso máximo en Press banca: 62,5 kg × 8")).toBe(lines.indexOf("Press banca hoy: 1 × 8 · 62,5 kg") + 2);
+    const more = await reply("Dominadas 1x13 0", gym(before));
+    expect(String(more.body.text).split("\n").at(-1)).toBe("Nuevo récord de repeticiones en Dominadas: 13");
+  });
+
+  it("varias líneas del mismo ejercicio cuentan juntas para el récord; «Deshacer» lleva la última serie de la última línea apuntada", async () => {
+    const before = [{ day: "2026-11-20", exercise: "Remo", reps: 10, kg: 40 }];
+    const { body, deps } = await reply("Remo 2x10 40\nPress banca 1x5 50\nremo 1x10 45", gym(before));
+    const lines = String(body.text).split("\n");
+    expect(lines[0]).toBe("remo hoy: 2 × 10 · 40 kg, 1 × 10 · 45 kg");
+    expect(lines.filter((l) => l.startsWith("Nuevo récord"))).toEqual(["Nuevo récord de peso máximo en remo: 45 kg × 10"]);
+    const remoLog = (await deps.rpc.exerciseLog.mock.results[0].value) as LogRow[];
+    expect(remoLog.at(-1)).toMatchObject({ exercise: "remo", kg: 45 });
+    expect(keyboardOf(body)[0][0].callback_data).toBe(`u:${remoLog.at(-1)!.id}`);
+    expect(deps.rpc.exerciseLog).toHaveBeenCalledTimes(2);
+  });
+
+  it("las líneas que no se entienden: «No he entendido «<línea>»…», sin llamar a la RPC; las válidas sí se apuntan", async () => {
+    const bad = ["Press banca", "Press banca 4x8 -60", "Press banca 4x8 62,555", "Press banca 21x8 60", "4x8 60"];
+    const { body, deps } = await reply(["Remo 2x10 40", ...bad, ""].join("\n"), gym());
+    expect(deps.rpc.addSets).toHaveBeenCalledTimes(1);
+    const lines = String(body.text).split("\n");
+    for (const line of bad) expect(lines).toContain(notUnderstood(line));
+    expect(lines).toContain("Remo hoy: 2 × 10 · 40 kg");
+  });
+
+  it("solo líneas que no se entienden → solo los avisos y «✅ Terminar», sin «Deshacer»", async () => {
+    const { body, deps } = await reply("hola", gym());
+    expect(deps.rpc.addSets).not.toHaveBeenCalled();
+    expect(body.text).toBe(notUnderstood("hola"));
+    expect(keyboardOf(body)).toEqual([[{ text: DONE, callback_data: `f:${ID_A}` }]]);
+  });
+
+  it("'invalid' de la RPC → «No he entendido …»; 'limit' → el aviso del límite y las demás líneas se apuntan (todo o nada por línea)", async () => {
+    const state = gym();
+    const addSets = vi.fn(async (chat: number, exercise: string, count: number, reps: number, kg: number) =>
+      count === 3 ? "limit" : count === 5 ? "invalid" : state.addSets(chat, exercise, count, reps, kg),
+    );
+    const { body } = await reply("Press banca 3x8 60\nPress banca 5x8 60\nPress banca 2x8 60", { ...state, addSets });
+    const lines = String(body.text).split("\n");
+    expect(lines).toContain(SET_LIMIT);
+    expect(lines).toContain(notUnderstood("Press banca 5x8 60"));
+    expect(lines).toContain("Press banca hoy: 2 × 8 · 60 kg");
+  });
+
+  it.each([
+    ["not_found", GONE],
+    ["not_linked", LINK_FIRST],
+    ["no_pending", null],
+  ])("telegram_add_sets → %s → lo dice y no sigue", async (result, text) => {
+    const { body, deps } = await reply("Press banca 3x8 60\nRemo 1x8 40", gym([], { addSets: async () => result }));
+    expect(deps.rpc.addSets).toHaveBeenCalledTimes(1);
+    expect(deps.rpc.exerciseLog).not.toHaveBeenCalled();
+    if (text) expect(body).toEqual({ chat_id: CHAT, text });
+    else expect(String(body.text)).toMatch(/^Esto es lo que puedo hacer:/);
+  });
+
+  it("el hábito se borró antes (pendingHabit null) → cancela lo pendiente y «Ese hábito ya no existe.», sin apuntar", async () => {
+    const { body, deps } = await reply("Press banca 3x8 60", gym([], { pendingHabit: async () => null }));
+    expect(body).toEqual({ chat_id: CHAT, text: GONE });
+    expect(deps.rpc.cancel).toHaveBeenCalledWith(CHAT);
+    expect(deps.rpc.addSets).not.toHaveBeenCalled();
+  });
+
+  it("se apuntó, pero el hábito se borró justo después (el log vuelve vacío) → «Ese hábito ya no existe.»", async () => {
+    const { body } = await reply("Press banca 3x8 60", gym([], { exerciseLog: async () => [] }));
+    expect(body).toEqual({ chat_id: CHAT, text: GONE });
+  });
+
+  it.each([
+    ["ok", "Serie borrada."],
+    ["not_found", "Esa serie ya no está."],
+    ["no_pending", "Esa serie ya no está."],
+    ["not_linked", LINK_FIRST],
+  ])("u:<serie> → telegram_undo_set → %s → «%s», sin editar", async (result, text) => {
+    const { answer, edit, deps } = await press(`u:${SET_1}`, { undoSet: async () => result });
+    expect(deps.rpc.undoSet).toHaveBeenCalledWith(CHAT, SET_1);
+    expect(answer).toEqual({ callback_query_id: "cb-1", text });
+    expect(edit).toBeUndefined();
+  });
+
+  it("f:<id> → telegram_cancel y edita al menú del hábito", async () => {
+    const { edit, rpcOrder } = await press(`f:${ID_A}`, { habits: both });
+    expect(rpcOrder()).toEqual(["cancel", "habits"]);
+    expect(edit).toEqual({ chat_id: CHAT, message_id: 42, ...AGUA_MENU });
+  });
+
+  it.each([
+    ["el hábito ya no está", [LEER], "linked", GONE],
+    ["sin vínculo", [], "not_linked", LINK_FIRST],
+  ])("f:<id> con %s → lo dice y no edita", async (_, rows, linked, text) => {
+    const { answer, edit } = await press(`f:${ID_A}`, { habits: async () => rows, status: async () => linked });
+    expect(answer).toEqual({ callback_query_id: "cb-1", text });
+    expect(edit).toBeUndefined();
+  });
+});
+
+describe("T43: /cancelar, comandos y /ayuda", () => {
+  it.each(["sets", "describe"])("/cancelar con «%s» pendiente → «Cancelado.»", async (pending) => {
+    const { body, deps } = await reply("/cancelar", { pendingAction: async () => pending });
+    expect(body.text).toBe("Cancelado.");
+    expect(deps.rpc.cancel).toHaveBeenCalledWith(CHAT);
+  });
+
+  it("/ayuda: la línea del menú del hábito y /cancelar menciona apuntar series y escribir una descripción", async () => {
+    const lines = String((await reply("/ayuda")).body.text).split("\n");
+    expect(lines).toContain("En /habitos, el menú de cada hábito: 🏋️ Series para apuntar tu entrenamiento, 📝 Descripción y 🎯 Objetivo semanal");
+    expect(lines.filter((l) => l.startsWith("/cancelar"))).toEqual([
+      "/cancelar: cancela lo que estés haciendo (crear o renombrar un hábito, apuntar series o escribir una descripción)",
+    ]);
+  });
+});
+
+describe("T43: S-1, las RPC nuevas fallan → el genérico", () => {
+  const fail = async () => Promise.reject(new BotRpcError());
+
+  it.each([
+    ["pendingHabit", { pendingAction: async () => "sets", pendingHabit: fail }],
+    ["addSets (p. ej. 23503 si el hábito se borra a mitad)", gym([], { addSets: fail })],
+    ["exerciseLog", gym([], { exerciseLog: fail })],
+    ["describeHabit", { pendingAction: async () => "describe", pendingHabit: async () => ID_A, describeHabit: fail }],
+  ])("texto pendiente y falla %s → el mensaje genérico, sin el error crudo", async (_, rpc) => {
+    const { body } = await reply("Press banca 3x8 60", rpc);
+    expect(body).toEqual({ chat_id: CHAT, text: GENERIC });
+  });
+
+  it.each([`o:${ID_A}`, `w:${ID_A}:3`, `e:${ID_A}`, `a:${ID_A}`, `u:${SET_1}`, `f:${ID_A}`])(
+    "el botón «%s» con una RPC que falla → el callback dice el genérico y no edita",
+    async (data) => {
+      const { answer, edit } = await press(data, {
+        habits: fail,
+        setWeeklyTarget: fail,
+        startDescribe: fail,
+        startSets: fail,
+        undoSet: fail,
+        cancel: fail,
+      });
+      expect(answer).toEqual({ callback_query_id: "cb-1", text: GENERIC });
+      expect(edit).toBeUndefined();
+    },
+  );
 });

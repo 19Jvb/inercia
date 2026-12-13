@@ -87,7 +87,7 @@ const HabitColorId = z.enum(COLOR_IDS, "Elige un color");
 export const DESCRIPTION_MAX = 280;
 export const DESCRIPTION_TOO_LONG = `La descripción admite ${DESCRIPTION_MAX} caracteres como máximo`;
 // Blank is null: the DB takes no empty description.
-const HabitDescription = z
+export const HabitDescription = z
   .string(GENERIC_ERROR)
   .trim()
   .max(DESCRIPTION_MAX, DESCRIPTION_TOO_LONG)

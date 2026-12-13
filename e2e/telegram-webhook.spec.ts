@@ -600,7 +600,13 @@ function expectList(body: Body, rows: BotHabit[]) {
 
 function expectMenu(body: Body, row: BotHabit) {
   expect(plain(body.text), "el texto del menú").toBe(statsBlock(row.name, row.days, row.today));
-  expect(buttons(body), "los botones del menú").toEqual(menuButtons(row.habit_id, row.today.slice(0, 7)));
+  // T43 (cambio de criterio, arbitraje del Orquestador): el menú pasa a 4 filas con «🏋️ Series», «📝 Descripción» y
+  // «🎯 Objetivo»; los botones de T27/T28 conservan su callback_data.
+  expect(keyboard(body).map((r) => r.map((b) => b.text)), "las filas del menú").toEqual([
+    ["📅 Historial"], ["🏋️ Series", "📝 Descripción", "🎯 Objetivo"], ["✏️ Renombrar", "🗑️ Borrar"], ["⬅️ Volver"],
+  ]);
+  const old = menuButtons(row.habit_id, row.today.slice(0, 7));
+  expect(buttons(body).filter((b) => old.some((o) => o.text === b.text)), "los botones de T27/T28").toEqual(old);
 }
 
 function expectCalendar(body: Body, row: BotHabit, month: string) {

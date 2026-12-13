@@ -76,8 +76,42 @@ function botRpc(secret: string): BotRpc {
       unwrap(await supabase.rpc("telegram_start_rename", { p_secret: secret, p_chat_id: chatId, p_habit_id: habitId })),
     renameHabit: async (chatId, name) =>
       unwrap(await supabase.rpc("telegram_rename_habit", { p_secret: secret, p_chat_id: chatId, p_name: name })),
+    setWeeklyTarget: async (chatId, habitId, target) =>
+      unwrap(
+        await supabase.rpc("telegram_set_weekly_target", {
+          p_secret: secret,
+          p_chat_id: chatId,
+          p_habit_id: habitId,
+          p_target: target,
+        }),
+      ),
+    startDescribe: async (chatId, habitId) =>
+      unwrap(await supabase.rpc("telegram_start_describe", { p_secret: secret, p_chat_id: chatId, p_habit_id: habitId })),
+    describeHabit: async (chatId, text) =>
+      unwrap(await supabase.rpc("telegram_describe_habit", { p_secret: secret, p_chat_id: chatId, p_text: text })),
+    startSets: async (chatId, habitId) =>
+      unwrap(await supabase.rpc("telegram_start_sets", { p_secret: secret, p_chat_id: chatId, p_habit_id: habitId })),
+    addSets: async (chatId, exercise, sets, reps, kg) =>
+      unwrap(
+        await supabase.rpc("telegram_add_sets", {
+          p_secret: secret,
+          p_chat_id: chatId,
+          p_exercise: exercise,
+          p_sets: sets,
+          p_reps: reps,
+          p_kg: kg,
+        }),
+      ),
+    undoSet: async (chatId, setId) =>
+      unwrap(await supabase.rpc("telegram_undo_set", { p_secret: secret, p_chat_id: chatId, p_set_id: setId })),
+    exerciseLog: async (chatId, exercise) =>
+      unwrap(
+        await supabase.rpc("telegram_exercise_log", { p_secret: secret, p_chat_id: chatId, p_exercise: exercise }),
+      ).map((row) => ({ ...row, kg: Number(row.kg) })),
     pendingAction: async (chatId) =>
       unwrapNullable(await supabase.rpc("telegram_pending_action", { p_secret: secret, p_chat_id: chatId })),
+    pendingHabit: async (chatId) =>
+      unwrapNullable(await supabase.rpc("telegram_pending_habit", { p_secret: secret, p_chat_id: chatId })),
     cancel: async (chatId) => {
       unwrapNullable(await supabase.rpc("telegram_cancel", { p_secret: secret, p_chat_id: chatId }));
     },

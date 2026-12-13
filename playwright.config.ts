@@ -20,9 +20,9 @@ export default defineConfig({
   // En serie: los archivos comparten el usuario de E2E (rls.spec borra sus «e2e-%», auth.spec cierra su sesión)
   // y en paralelo se pisarían los datos.
   workers: 1,
-  // telegram-webhook.spec necesita que la app hable con el simulador local; contra BASE_URL (producción) hablaría con
-  // el Telegram real, así que solo corre en local. La prueba real con Telegram es la de T20.
-  testIgnore: process.env.BASE_URL ? ["**/telegram-webhook.spec.ts"] : undefined,
+  // telegram-webhook.spec y telegram-fase11.spec (T43) necesitan que la app hable con el simulador local; contra BASE_URL
+  // (producción) hablarían con el Telegram real, así que solo corren en local. La prueba real con Telegram es la del humano.
+  testIgnore: process.env.BASE_URL ? ["**/telegram-webhook.spec.ts", "**/telegram-fase11.spec.ts"] : undefined,
   reporter: "list",
   use: { baseURL, actionTimeout: 15_000, navigationTimeout: 30_000, trace: "retain-on-failure" },
   // T34: la portada pinta un canvas WebGL. Chromium sin GPU (headless, CI) lo hace con SwiftShader, y desde Chrome 137 ese

@@ -141,6 +141,9 @@ isOneToOne: false
 "telegram_pending_action":
 { Args: { "p_chat_id": number,"p_secret": string }; Returns: string
                            },
+"telegram_pending_habit":
+{ Args: { "p_chat_id": number,"p_secret": string }; Returns: string
+                           },
 "telegram_rename_habit":
 { Args: { "p_chat_id": number,"p_name": string,"p_secret": string }; Returns: string
                            },
