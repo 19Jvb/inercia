@@ -3,7 +3,7 @@ import { focusRing } from "@/app/ui";
 import { type Day, longDay, monthName, WEEKDAY_LETTERS } from "@/lib/dates";
 import { bestRunText, consistency, habitFacts, monthlySummary, percent, WEEKDAY_NAMES, weekdaySummary } from "@/lib/habit-facts";
 import { EVERY_DAY, weeklyGoal } from "@/lib/streak";
-import { habitColor } from "@/lib/habits";
+import { habitColor } from "@/lib/habit-basics";
 
 // Below the calendar: the habit's figures («Ficha») and its consistency («Constancia»). Rendered on the server from
 // the stored days; marking a day revalidates the page and brings them up to date.
@@ -104,7 +104,7 @@ function Chart({ title, summary, color, header, bars }: { title: string; summary
           ))}
         </div>
       </div>
-      <DataDetails label={`Datos de ${title.toLowerCase()}`}>
+      <DataDetails label={`Datos ${title.toLowerCase()}`}>
         <table className="invisible mt-2 w-full text-sm group-open:visible">
           <thead>
             <tr className="border-b border-tinta/15 text-left">

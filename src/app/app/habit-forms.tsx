@@ -18,7 +18,7 @@ import {
 import { cellClass, StretchLink, dayButtonClass, DayFill, HabitStats, HeatmapRowLabels } from "@/app/habit-look";
 import { Spinner } from "@/app/spinner";
 import { buttonBase, focusRing, inputClass, pressable, primaryButton, secondaryButton } from "@/app/ui";
-import { GENERIC_ERROR } from "@/lib/auth";
+import { GENERIC_ERROR } from "@/lib/errors";
 import {
   type ActionResult,
   COLOR_IDS,
@@ -28,8 +28,7 @@ import {
   HABIT_GONE,
   HABITS_HEADING_ID,
   habitColor,
-  NewHabit,
-} from "@/lib/habits";
+} from "@/lib/habit-basics";
 import { EVERY_DAY, heatmapWeeks, runCount, streakOf } from "@/lib/streak";
 import { withFallback } from "@/lib/with-fallback";
 import { createHabit, deleteHabit, loadSampleData, renameHabit, setCheckIn } from "./actions";
@@ -236,11 +235,19 @@ function ColorField({ defaultValue }: { defaultValue: string }) {
   );
 }
 
+// The habit schemas, and zod with them (≈ 30 KB), come when a form is first sent, not with the page. If they cannot
+// come (offline), null: the form says what a failed action says.
+export const habitSchemas = () => import("@/lib/habits").catch(() => null);
+
 // The same rules as the server (NewHabit) before sending: the server checks them again.
 async function submitNewHabit(prev: HabitFormState, formData: FormData): Promise<HabitFormState> {
   const input = habitInput(formData);
-  const checked = NewHabit.safeParse(input);
-  const result = checked.success ? await createAction(input) : { ok: false as const, error: checked.error.issues[0].message };
+  const checked = (await habitSchemas())?.NewHabit.safeParse(input);
+  const result = !checked
+    ? failed
+    : checked.success
+      ? await createAction(input)
+      : { ok: false as const, error: checked.error.issues[0].message };
   const attempt = prev.attempt + 1;
   return result.ok
     ? { ...input, error: null, name: "", description: "", attempt }

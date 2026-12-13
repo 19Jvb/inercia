@@ -8,7 +8,7 @@ import { fetchAll, PAGE_SIZE } from "@/lib/fetch-all";
 import { HabitRef, HABITS_HEADING_ID } from "@/lib/habits";
 import { createClient } from "@/lib/supabase/server";
 import { userTimeZone, userToday } from "@/lib/user-today";
-import type { WorkoutSet } from "@/lib/workout";
+import { historySets, type WorkoutSet } from "@/lib/workout-figures";
 import { HabitListNotice } from "../../habit-forms";
 import { HabitGone, HabitHistory } from "./habit-history";
 import { HabitInsights } from "./habit-insights";
@@ -63,7 +63,10 @@ export default async function HistoryPage({ params, searchParams }: Props) {
   const { id } = await params;
   const { mes } = await searchParams;
   const [{ habit, failed }, today, timeZone] = await Promise.all([loadHabit(id), userToday(), userTimeZone()]);
-  const [days, sets] = habit ? await Promise.all([loadDays(habit.id), loadSets(habit.id)]) : [null, null];
+  const [days, allSets] = habit ? await Promise.all([loadDays(habit.id), loadSets(habit.id)]) : [null, null];
+  // The browser gets today's sets and only the earlier ones that decide a figure, not the whole history; those go
+  // without their id, which only a delete uses (and only today's sets can be deleted).
+  const sets = allSets && historySets(allSets, today).map((set) => (set.day < today ? { ...set, id: "" } : set));
   const month = shownMonth(typeof mes === "string" ? mes : undefined, today);
 
   return (

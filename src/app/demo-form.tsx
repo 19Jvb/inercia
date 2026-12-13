@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { signInDemo } from "@/app/(auth)/actions";
 import { Spinner } from "@/app/spinner";
 import { buttonBase } from "@/app/ui";
-import { GENERIC_ERROR } from "@/lib/auth";
+import { GENERIC_ERROR } from "@/lib/errors";
 import { withFallback } from "@/lib/with-fallback";
 
 const demoAction = withFallback(signInDemo, { error: GENERIC_ERROR });

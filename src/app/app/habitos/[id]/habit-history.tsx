@@ -5,12 +5,12 @@ import { Fragment, type ReactNode, startTransition, useActionState, useId, useRe
 import { StretchLink, dayButtonClass, DayFill, HabitStats } from "@/app/habit-look";
 import { Spinner } from "@/app/spinner";
 import { primaryButton, secondaryButton } from "@/app/ui";
-import { GENERIC_ERROR } from "@/lib/auth";
+import { GENERIC_ERROR } from "@/lib/errors";
 import { type Day, dayInMonthName, WEEKDAY_LETTERS } from "@/lib/dates";
-import { EditHabit, HABIT_GONE } from "@/lib/habits";
+import { HABIT_GONE } from "@/lib/habit-basics";
 import { withFallback } from "@/lib/with-fallback";
 import { updateHabit } from "../../actions";
-import { ErrorMessage, type Habit, HabitFields, type HabitFormState, habitInput, useCheckIns } from "../../habit-forms";
+import { ErrorMessage, type Habit, HabitFields, type HabitFormState, habitInput, habitSchemas, useCheckIns } from "../../habit-forms";
 
 const updateAction = withFallback(updateHabit, { ok: false, error: GENERIC_ERROR });
 
@@ -56,10 +56,12 @@ function EditHabitForm({ habit, onDone }: { habit: Habit; onDone: () => void }) 
   const [state, save, saving] = useActionState(
     async (prev: HabitFormState, formData: FormData): Promise<HabitFormState> => {
       const input = habitInput(formData);
-      const checked = EditHabit.safeParse({ id: habit.id, ...input });
-      const result = checked.success
-        ? await updateAction({ id: habit.id, ...input })
-        : { ok: false as const, error: checked.error.issues[0].message };
+      const checked = (await habitSchemas())?.EditHabit.safeParse({ id: habit.id, ...input });
+      const result = !checked
+        ? { ok: false as const, error: GENERIC_ERROR }
+        : checked.success
+          ? await updateAction({ id: habit.id, ...input })
+          : { ok: false as const, error: checked.error.issues[0].message };
       if (result.ok) startTransition(onDone);
       return { ...input, error: result.ok ? null : result.error, attempt: prev.attempt + 1 };
     },

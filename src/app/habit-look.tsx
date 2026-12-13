@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { focusRing } from "@/app/ui";
-import { habitColor } from "@/lib/habits";
+import { habitColor } from "@/lib/habit-basics";
 import { currentStreak, EVERY_DAY, habitStats, todayNudge, weeklyGoal } from "@/lib/streak";
 
 // The look of a habit card, shared by /app and the landing preview so both draw the same track, stats and heatmap.

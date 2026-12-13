@@ -3,9 +3,9 @@
 import { type ReactNode, type RefObject, startTransition, useActionState, useEffect, useId, useOptimistic, useRef, useState, useTransition } from "react";
 import { Spinner } from "@/app/spinner";
 import { inputClass, primaryButton, secondaryButton } from "@/app/ui";
-import { GENERIC_ERROR } from "@/lib/auth";
+import { GENERIC_ERROR } from "@/lib/errors";
 import { type Day, daysBetween, longDay } from "@/lib/dates";
-import { type ActionResult, habitColor } from "@/lib/habits";
+import { type ActionResult, habitColor } from "@/lib/habit-basics";
 import { withFallback } from "@/lib/with-fallback";
 import {
   doubtfulWeight,
@@ -14,7 +14,6 @@ import {
   exercises,
   formatNumber,
   groupText,
-  NewSets,
   newRecord,
   newRecordRow,
   type Point,
@@ -29,7 +28,7 @@ import {
   setText,
   todaysExercises,
   type WorkoutSet,
-} from "@/lib/workout";
+} from "@/lib/workout-figures";
 import { addSets, deleteSet } from "../../actions";
 import { ErrorMessage, iconButton, TrashIcon } from "../../habit-forms";
 import { DataDetails, headingClass, sectionClass } from "./habit-insights";
@@ -37,6 +36,9 @@ import { DataDetails, headingClass, sectionClass } from "./habit-insights";
 const failed: ActionResult = { ok: false, error: GENERIC_ERROR };
 const addAction = withFallback(addSets, failed);
 const deleteAction = withFallback(deleteSet, failed);
+// The sets schema, and zod with it (≈ 30 KB), comes when a set is first logged, not with the page. If it cannot come
+// (offline), null: the form says what a failed action says.
+const setsSchema = () => import("@/lib/workout").then(({ NewSets }) => NewSets, () => null);
 
 // The form's fields as typed. They travel in the state: React resets the form after each submission, back to these.
 type Fields = { exercise: string; sets: string; reps: string; kg: string };
@@ -98,7 +100,8 @@ export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; 
   // typed next.
   async function log(fields: Fields): Promise<LogResult> {
     setRecord(null);
-    const checked = NewSets.safeParse({ habitId, ...fields });
+    const checked = (await setsSchema())?.safeParse({ habitId, ...fields });
+    if (!checked) return failed;
     if (!checked.success) {
       const [issue] = checked.error.issues;
       return { ok: false, error: issue.message, field: String(issue.path[0]) };
@@ -121,9 +124,9 @@ export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; 
 
   // A weight over 1,5 × the exercise's best is asked about before saving: «Apuntar igualmente» sends the same
   // submission again with confirm=1, which saves it if nothing changed since the question.
-  function doubtOf(fields: Fields): string | null {
-    const checked = NewSets.safeParse({ habitId, ...fields });
-    if (!checked.success) return null;
+  async function doubtOf(fields: Fields): Promise<string | null> {
+    const checked = (await setsSchema())?.safeParse({ habitId, ...fields });
+    if (!checked?.success) return null;
     const doubt = doubtfulWeight(shown, checked.data.exercise, checked.data.kg);
     return doubt && doubtText(checked.data.kg, doubt);
   }
@@ -131,7 +134,7 @@ export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; 
   const [state, submit, saving] = useActionState(
     async (prev: FormState, formData: FormData): Promise<FormState> => {
       const fields = fieldsOf(formData);
-      const doubt = doubtOf(fields);
+      const doubt = await doubtOf(fields);
       if (doubt && !(formData.get("confirm") === "1" && doubt === prev.doubt)) {
         return { ...fields, error: null, field: null, doubt, saved: prev.saved };
       }

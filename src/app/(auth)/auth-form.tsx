@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { DemoForm, useDemoSignIn } from "@/app/demo-form";
 import { Spinner } from "@/app/spinner";
 import { buttonBase, inputClass, primaryColors } from "@/app/ui";
-import { GENERIC_ERROR } from "@/lib/auth";
+import { GENERIC_ERROR } from "@/lib/errors";
 import { withFallback } from "@/lib/with-fallback";
 import { signIn, signUp } from "./actions";
 
