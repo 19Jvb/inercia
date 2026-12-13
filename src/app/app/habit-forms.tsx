@@ -19,8 +19,18 @@ import { cellClass, StretchLink, dayButtonClass, DayFill, HabitStats, HeatmapRow
 import { Spinner } from "@/app/spinner";
 import { buttonBase, focusRing, inputClass, pressable, primaryButton, secondaryButton } from "@/app/ui";
 import { GENERIC_ERROR } from "@/lib/auth";
-import { type ActionResult, COLOR_IDS, HABIT_COLORS, HABIT_GONE, HABITS_HEADING_ID, habitColor } from "@/lib/habits";
-import { currentStreak, dayCount, heatmapWeeks } from "@/lib/streak";
+import {
+  type ActionResult,
+  COLOR_IDS,
+  DESCRIPTION_MAX,
+  DESCRIPTION_TOO_LONG,
+  HABIT_COLORS,
+  HABIT_GONE,
+  HABITS_HEADING_ID,
+  habitColor,
+  NewHabit,
+} from "@/lib/habits";
+import { EVERY_DAY, heatmapWeeks, runCount, streakOf } from "@/lib/streak";
 import { withFallback } from "@/lib/with-fallback";
 import { createHabit, deleteHabit, loadSampleData, renameHabit, setCheckIn } from "./actions";
 
@@ -40,11 +50,38 @@ function focusHeading() {
 const dangerButton = `${buttonBase} text-sm border border-aviso bg-white text-aviso hover:bg-aviso hover:text-white`;
 const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-[3px] border border-tinta/40 bg-white text-tinta hover:bg-tiza ${pressable} ${focusRing}`;
 
-export type Habit = { id: string; name: string; color: string };
+export type Habit = { id: string; name: string; color: string; description: string | null; weekly_target: number };
 type WeekDay = { day: string; label: string; initial: string; date: number };
 // What was typed travels in the state: React resets the form after each action, back to these defaults.
 type FormState = { error: string | null; name: string };
-type NewHabitState = FormState & { color: string };
+// `attempt` remounts the description after each submission, so its counter follows the reset text.
+export type HabitFormState = FormState & { color: string; description: string; weekly_target: number; attempt: number };
+
+// The fields of a habit form, read as the actions take them.
+export function habitInput(formData: FormData) {
+  return {
+    name: String(formData.get("name") ?? ""),
+    color: String(formData.get("color") ?? ""),
+    description: String(formData.get("description") ?? ""),
+    weekly_target: Number(formData.get("weekly_target")),
+  };
+}
+
+// The description's error goes under the description; any other, under the name.
+const descriptionError = (error: string | null) => (error === DESCRIPTION_TOO_LONG ? error : null);
+const nameError = (error: string | null) => (error === DESCRIPTION_TOO_LONG ? null : error);
+
+// Name, description, target and colour: the new habit's form and the history's edit share them.
+export function HabitFields({ state, autoFocus }: { state: HabitFormState; autoFocus?: boolean }) {
+  return (
+    <>
+      <NameField defaultValue={state.name} error={nameError(state.error)} autoFocus={autoFocus} />
+      <DescriptionField key={state.attempt} defaultValue={state.description} error={descriptionError(state.error)} />
+      <TargetField defaultValue={state.weekly_target} />
+      <ColorField defaultValue={state.color} />
+    </>
+  );
+}
 
 // The habit's action icons: same 24 grid and stroke; the button's aria-label carries the name.
 function Icon({ children }: { children: ReactNode }) {
@@ -100,15 +137,125 @@ export function HabitListNotice({ children }: { children: ReactNode }) {
   );
 }
 
-async function submitNewHabit(_prev: NewHabitState, formData: FormData): Promise<NewHabitState> {
-  const name = String(formData.get("name") ?? "");
-  const color = String(formData.get("color") ?? "");
-  const result = await createAction({ name, color });
-  return result.ok ? { error: null, name: "", color } : { error: result.error, name, color };
+function NameField({ defaultValue, error, autoFocus }: { defaultValue: string; error: string | null; autoFocus?: boolean }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={`${id}-name`} className="font-medium">
+        Nombre
+      </label>
+      <input
+        id={`${id}-name`}
+        name="name"
+        type="text"
+        autoComplete="off"
+        autoFocus={autoFocus}
+        defaultValue={defaultValue}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={inputClass}
+      />
+      <ErrorMessage id={`${id}-error`} error={error} />
+    </div>
+  );
+}
+
+function DescriptionField({ defaultValue, error }: { defaultValue: string; error: string | null }) {
+  const [length, setLength] = useState(defaultValue.length);
+  const id = useId();
+
+  // The counter is the field's description; past the limit it turns to the aviso, and the error says why on submit.
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={`${id}-description`} className="font-medium">
+        Descripción (opcional)
+      </label>
+      <textarea
+        id={`${id}-description`}
+        name="description"
+        rows={3}
+        defaultValue={defaultValue}
+        onChange={(event) => setLength(event.target.value.length)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={`${id}-count${error ? ` ${id}-error` : ""}`}
+        className={`${inputClass} resize-y py-2`}
+      />
+      <p id={`${id}-count`} className={`text-sm tabular-nums ${length > DESCRIPTION_MAX ? "font-medium text-aviso" : "text-secundario"}`}>
+        {length}/{DESCRIPTION_MAX}
+      </p>
+      <ErrorMessage id={`${id}-error`} error={error} />
+    </div>
+  );
+}
+
+const TARGETS = [EVERY_DAY, 1, 2, 3, 4, 5, 6];
+const targetLabel = (n: number) => (n === EVERY_DAY ? "Todos los días" : `${n} ${n === 1 ? "día" : "días"} por semana`);
+
+function TargetField({ defaultValue }: { defaultValue: number }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={`${id}-target`} className="font-medium">
+        Objetivo
+      </label>
+      <select id={`${id}-target`} name="weekly_target" defaultValue={defaultValue} className={`${inputClass} sm:w-auto sm:self-start`}>
+        {TARGETS.map((n) => (
+          <option key={n} value={n}>
+            {targetLabel(n)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function ColorField({ defaultValue }: { defaultValue: string }) {
+  return (
+    <fieldset>
+      <legend className="mb-2 font-medium">Color</legend>
+      {/* Two even columns on a phone, three on a tablet, one row from 768 px: no colour left on its own. */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:flex md:justify-between">
+        {COLOR_IDS.map((color) => (
+          <label
+            key={color}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[3px] border border-tinta/25 px-2.5 text-sm has-checked:border-tinta has-checked:bg-tiza"
+          >
+            <input
+              type="radio"
+              name="color"
+              value={color}
+              defaultChecked={color === defaultValue}
+              className={`size-4 accent-pista-azul ${focusRing}`}
+            />
+            <span aria-hidden="true" className={`size-4 rounded-full ${HABIT_COLORS[color].swatch}`} />
+            {HABIT_COLORS[color].label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+// The same rules as the server (NewHabit) before sending: the server checks them again.
+async function submitNewHabit(prev: HabitFormState, formData: FormData): Promise<HabitFormState> {
+  const input = habitInput(formData);
+  const checked = NewHabit.safeParse(input);
+  const result = checked.success ? await createAction(input) : { ok: false as const, error: checked.error.issues[0].message };
+  const attempt = prev.attempt + 1;
+  return result.ok
+    ? { ...input, error: null, name: "", description: "", attempt }
+    : { ...input, error: result.error, attempt };
 }
 
 export function NewHabitForm() {
-  const [state, submit, pending] = useActionState(submitNewHabit, { error: null, name: "", color: "green" });
+  const [state, submit, pending] = useActionState(submitNewHabit, {
+    error: null,
+    name: "",
+    color: "green",
+    description: "",
+    weekly_target: EVERY_DAY,
+    attempt: 0,
+  });
   const id = useId();
 
   return (
@@ -117,44 +264,7 @@ export function NewHabitForm() {
         Nuevo hábito
       </h2>
       <form action={submit} className="mt-4 flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-name`} className="font-medium">
-            Nombre
-          </label>
-          <input
-            id={`${id}-name`}
-            name="name"
-            type="text"
-            autoComplete="off"
-            defaultValue={state.name}
-            aria-invalid={state.error ? true : undefined}
-            aria-describedby={state.error ? `${id}-error` : undefined}
-            className={inputClass}
-          />
-          <ErrorMessage id={`${id}-error`} error={state.error} />
-        </div>
-        <fieldset>
-          <legend className="mb-2 font-medium">Color</legend>
-          {/* Two even columns on a phone, three on a tablet, one row from 768 px: no colour left on its own. */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:flex md:justify-between">
-            {COLOR_IDS.map((color) => (
-              <label
-                key={color}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[3px] border border-tinta/25 px-2.5 text-sm has-checked:border-tinta has-checked:bg-tiza"
-              >
-                <input
-                  type="radio"
-                  name="color"
-                  value={color}
-                  defaultChecked={color === state.color}
-                  className={`size-4 accent-pista-azul ${focusRing}`}
-                />
-                <span aria-hidden="true" className={`size-4 rounded-full ${HABIT_COLORS[color].swatch}`} />
-                {HABIT_COLORS[color].label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <HabitFields state={state} />
         <button type="submit" disabled={pending} className={`${primaryButton} self-start`}>
           {pending && <Spinner />}
           Crear
@@ -332,13 +442,13 @@ export function useCheckIns(habit: Habit, marked: string[], today: string) {
   const { notify } = use(ListNotice);
 
   // Only a change made by the user is announced, never the page load.
-  const announce = (streak: number) => setAnnouncement(`Racha actual de ${habit.name}: ${dayCount(streak)}`);
+  const announce = (streak: number) => setAnnouncement(`Racha actual de ${habit.name}: ${runCount(streak, habit.weekly_target)}`);
 
   // Sends the intent read from what is on screen, so a fast double click marks and then unmarks.
   function toggle(day: string) {
     const done = !shown.includes(day);
-    const before = currentStreak(shown, today);
-    const after = currentStreak(toggled(shown, { day, done }), today);
+    const before = streakOf(shown, today, habit.weekly_target);
+    const after = streakOf(toggled(shown, { day, done }), today, habit.weekly_target);
     setError(null);
     setLast(day);
     notify(null);
@@ -405,7 +515,7 @@ function DayButtons({ habit, days, marked }: { habit: Habit; days: WeekDay[]; ma
           })}
         </div>
         <ErrorMessage id={`${id}-error`} error={error} />
-        <HabitStats marked={shown} today={today} color={habit.color} streakRef={streakRef} />
+        <HabitStats marked={shown} today={today} color={habit.color} target={habit.weekly_target} card streakRef={streakRef} />
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
@@ -483,7 +593,11 @@ export function HabitItem({ habit, days, marked, index }: { habit: Habit; days: 
           <RenameForm habit={habit} onDone={stopEditing} />
         ) : (
           <>
-            <span className="min-w-0 flex-1 font-medium break-words text-tinta">{habit.name}</span>
+            {/* The description shows 2 lines at most; the whole text stays in the DOM for assistive tech. */}
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="font-medium break-words text-tinta">{habit.name}</span>
+              {habit.description && <p className="line-clamp-2 text-sm break-words text-secundario">{habit.description}</p>}
+            </div>
             <div className="flex shrink-0 gap-1 sm:gap-2">
               <button
                 type="button"

@@ -7,6 +7,7 @@ import { isEditableDay } from "@/lib/dates";
 import {
   type ActionResult,
   CheckIn,
+  EditHabit,
   HABIT_GONE,
   HabitRef,
   habitErrorMessage,
@@ -52,7 +53,7 @@ export async function createHabit(input: unknown): Promise<ActionResult> {
   return { ok: true };
 }
 
-// update({ name }) only, never upsert: the update grant covers just name and color.
+// update({ name }) only, never upsert: the quick rename of the card leaves the other granted columns as they are.
 export async function renameHabit(input: unknown): Promise<ActionResult> {
   const parsed = RenameHabit.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -71,6 +72,26 @@ export async function renameHabit(input: unknown): Promise<ActionResult> {
 
   revalidatePath("/app");
   // RLS turns someone else's id (or one deleted in another tab) into 0 rows, not an error.
+  return count === 1 ? { ok: true } : { ok: false, error: HABIT_GONE };
+}
+
+// The history page's edit: the four columns of the update grant, never upsert.
+export async function updateHabit(input: unknown): Promise<ActionResult> {
+  const parsed = EditHabit.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const { id, ...columns } = parsed.data;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return SESSION_EXPIRED;
+
+  const { error, count } = await supabase.from("habits").update(columns, { count: "exact" }).eq("id", id);
+  if (error) return { ok: false, error: habitErrorMessage(error.code) };
+
+  revalidatePath("/app");
+  revalidatePath(`/app/habitos/${id}`);
   return count === 1 ? { ok: true } : { ok: false, error: HABIT_GONE };
 }
 

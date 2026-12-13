@@ -30,10 +30,20 @@ export function longDateIn(at: string, timeZone: string): string {
   return new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: timeZoneOrDefault(timeZone) }).format(new Date(at));
 }
 
+// The calendar date of an instant (a timestamptz) in the user's zone, as a Day.
+export function dayIn(at: string, timeZone: string): Day {
+  return formatDay(timeZoneOrDefault(timeZone), new Date(at));
+}
+
 // Pure UTC arithmetic: daylight saving changes cannot shift the result.
 // It does not validate ("2026-02-30" silently becomes 2026-03-02): check days from the client with isEditableDay first.
 export function addDays(day: Day, n: number): Day {
   return toDay(toUtcMs(day) + n * DAY_MS);
+}
+
+// Calendar days from `from` to `to` (negative if `to` comes first).
+export function daysBetween(from: Day, to: Day): number {
+  return Math.round((toUtcMs(to) - toUtcMs(from)) / DAY_MS);
 }
 
 export function isValidDay(s: string): boolean {
@@ -100,6 +110,29 @@ export function monthTitle(month: string): string {
 export function dayInMonthName(day: Day): string {
   const at = new Date(toUtcMs(day));
   return `${at.getUTCDate()} de ${MONTH_NAME.format(at)}`;
+}
+
+// «3 de octubre de 2026».
+export function longDay(day: Day): string {
+  return `${dayInMonthName(day)} de ${day.slice(0, 4)}`;
+}
+
+// «octubre de 2026».
+export function monthName(month: string): string {
+  return `${MONTH_NAME.format(new Date(toUtcMs(`${month}-01`)))} de ${month.slice(0, 4)}`;
+}
+
+// «el 3 de octubre de 2026», «del 3 al 16 de octubre de 2026», «del 28 de septiembre al 4 de octubre de 2026» or
+// «del 28 de diciembre de 2025 al 3 de enero de 2026»: the year and month are said once when both days share them.
+export function dayRange(from: Day, to: Day): string {
+  if (from === to) return `el ${longDay(from)}`;
+  const start =
+    from.slice(0, 7) === to.slice(0, 7)
+      ? String(Number(from.slice(8)))
+      : from.slice(0, 4) === to.slice(0, 4)
+        ? dayInMonthName(from)
+        : longDay(from);
+  return `del ${start} al ${longDay(to)}`;
 }
 
 function formatDay(timeZone: string, now: Date): Day {

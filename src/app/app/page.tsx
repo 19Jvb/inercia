@@ -37,7 +37,7 @@ async function HabitList() {
   const supabase = await createClient();
   // Every check-in of every habit, not one query per habit: the best streak needs the whole history.
   const [{ data: habits, error }, checkIns] = await Promise.all([
-    supabase.from("habits").select("id, name, color").order("created_at"),
+    supabase.from("habits").select("id, name, color, description, weekly_target").order("created_at"),
     fetchAll<{ habit_id: string; day: string }>((after) => {
       const query = supabase.from("check_ins").select("habit_id, day", { count: "exact" });
       // Keyset on the primary key: the rows after (habit_id, day) of the last row read.

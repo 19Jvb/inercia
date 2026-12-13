@@ -1,12 +1,96 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, type ReactNode, useId } from "react";
+import { Fragment, type ReactNode, startTransition, useActionState, useId, useRef, useState } from "react";
 import { StretchLink, dayButtonClass, DayFill, HabitStats } from "@/app/habit-look";
-import { secondaryButton } from "@/app/ui";
+import { Spinner } from "@/app/spinner";
+import { primaryButton, secondaryButton } from "@/app/ui";
+import { GENERIC_ERROR } from "@/lib/auth";
 import { type Day, dayInMonthName, WEEKDAY_LETTERS } from "@/lib/dates";
-import { HABIT_GONE } from "@/lib/habits";
-import { ErrorMessage, type Habit, useCheckIns } from "../../habit-forms";
+import { EditHabit, HABIT_GONE } from "@/lib/habits";
+import { withFallback } from "@/lib/with-fallback";
+import { updateHabit } from "../../actions";
+import { ErrorMessage, type Habit, HabitFields, type HabitFormState, habitInput, useCheckIns } from "../../habit-forms";
+
+const updateAction = withFallback(updateHabit, { ok: false, error: GENERIC_ERROR });
+
+// The history's header under the h1: the description in full and «Editar», which swaps them for the edit form.
+// Closing the form (saved, «Cancelar» or Escape) sends focus back to «Editar».
+function HabitEditor({ habit }: { habit: Habit }) {
+  const [editing, setEditing] = useState(false);
+  const focusEdit = useRef(false);
+
+  function stopEditing() {
+    focusEdit.current = true;
+    setEditing(false);
+  }
+
+  if (editing) return <EditHabitForm habit={habit} onDone={stopEditing} />;
+  return (
+    <>
+      {habit.description && <p className="max-w-prose break-words whitespace-pre-line text-secundario">{habit.description}</p>}
+      <button
+        type="button"
+        ref={(button) => {
+          if (button && focusEdit.current) {
+            focusEdit.current = false;
+            button.focus();
+          }
+        }}
+        onClick={() => setEditing(true)}
+        className={`${secondaryButton} self-start`}
+      >
+        Editar
+      </button>
+    </>
+  );
+}
+
+// The same rules as the server (EditHabit) before sending: the server checks them again. Saved, the revalidated page
+// brings the new name, description and stats.
+function EditHabitForm({ habit, onDone }: { habit: Habit; onDone: () => void }) {
+  const [state, save, saving] = useActionState(
+    async (prev: HabitFormState, formData: FormData): Promise<HabitFormState> => {
+      const input = habitInput(formData);
+      const checked = EditHabit.safeParse({ id: habit.id, ...input });
+      const result = checked.success
+        ? await updateAction({ id: habit.id, ...input })
+        : { ok: false as const, error: checked.error.issues[0].message };
+      if (result.ok) startTransition(onDone);
+      return { ...input, error: result.ok ? null : result.error, attempt: prev.attempt + 1 };
+    },
+    {
+      error: null,
+      name: habit.name,
+      color: habit.color,
+      description: habit.description ?? "",
+      weekly_target: habit.weekly_target,
+      attempt: 0,
+    },
+  );
+
+  return (
+    <form
+      action={save}
+      aria-label={`Editar ${habit.name}`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onDone();
+      }}
+      className="flex flex-col gap-4 rounded-sm border border-tinta/15 bg-white p-4 sm:p-6"
+    >
+      <HabitFields state={state} autoFocus />
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={saving} className={primaryButton}>
+          {saving && <Spinner />}
+          Guardar cambios
+        </button>
+        <button type="button" onClick={onDone} className={secondaryButton}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
 
 // The habit's stats and its month, Monday to Sunday: each day up to today is a slat that toggles, like the card's
 // week, and marked days of the same week join into one stretch of impulse. The headers row has the same gaps as the weeks, so each letter
@@ -34,7 +118,8 @@ export function HabitHistory({
     <>
       <div className="flex flex-col gap-3">
         {heading}
-        <HabitStats marked={shown} today={today} color={habit.color} streakRef={streakRef} />
+        <HabitEditor habit={habit} />
+        <HabitStats marked={shown} today={today} color={habit.color} target={habit.weekly_target} streakRef={streakRef} />
       </div>
       <div className="flex flex-col gap-4 rounded-sm border border-tinta/15 bg-white p-3 sm:p-4">
         {children}

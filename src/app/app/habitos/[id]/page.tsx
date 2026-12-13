@@ -3,13 +3,14 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { cache } from "react";
 import { focusRing, secondaryButton } from "@/app/ui";
-import { addMonths, EARLIEST_MONTH, monthTitle, monthWeeks, shownMonth } from "@/lib/dates";
+import { addMonths, dayIn, EARLIEST_MONTH, monthTitle, monthWeeks, shownMonth } from "@/lib/dates";
 import { fetchAll, PAGE_SIZE } from "@/lib/fetch-all";
 import { HabitRef, HABITS_HEADING_ID } from "@/lib/habits";
 import { createClient } from "@/lib/supabase/server";
-import { userToday } from "@/lib/user-today";
+import { userTimeZone, userToday } from "@/lib/user-today";
 import { HabitListNotice } from "../../habit-forms";
 import { HabitGone, HabitHistory } from "./habit-history";
+import { HabitInsights } from "./habit-insights";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -26,7 +27,7 @@ const loadHabit = cache(async (id: string) => {
   await connection();
   if (!HabitRef.safeParse({ id }).success) return { habit: null, failed: false };
   const supabase = await createClient();
-  const { data, error } = await supabase.from("habits").select("id, name, color").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("habits").select("id, name, color, description, weekly_target, created_at").eq("id", id).maybeSingle();
   return { habit: data, failed: error !== null };
 });
 
@@ -48,7 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function HistoryPage({ params, searchParams }: Props) {
   const { id } = await params;
   const { mes } = await searchParams;
-  const [{ habit, failed }, today] = await Promise.all([loadHabit(id), userToday()]);
+  const [{ habit, failed }, today, timeZone] = await Promise.all([loadHabit(id), userToday(), userTimeZone()]);
   const days = habit ? await loadDays(habit.id) : null;
   const month = shownMonth(typeof mes === "string" ? mes : undefined, today);
 
@@ -77,6 +78,13 @@ export default async function HistoryPage({ params, searchParams }: Props) {
           >
             <MonthNav id={habit.id} month={month} today={today} />
           </HabitHistory>
+          <HabitInsights
+            days={days}
+            created={dayIn(habit.created_at, timeZone)}
+            today={today}
+            target={habit.weekly_target}
+            color={habit.color}
+          />
         </HabitListNotice>
       ) : habit === null && !failed ? (
         <HabitGone />

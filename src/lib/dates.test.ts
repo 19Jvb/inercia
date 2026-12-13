@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  dayIn,
+  dayRange,
+  daysBetween,
+  longDay,
+  monthName,
   addDays,
   addMonths,
   dayInMonthName,
@@ -323,5 +328,39 @@ describe("monthTitle y dayInMonthName", () => {
     expect(dayInMonthName("2028-02-29")).toBe("29 de febrero");
     expect(dayInMonthName("2026-12-31")).toBe("31 de diciembre");
     expect(dayInMonthName("2026-03-29")).toBe("29 de marzo");
+  });
+});
+
+describe("daysBetween, dayIn y los nombres largos (T41)", () => {
+  it("daysBetween cuenta días de calendario, también al cruzar el cambio de horario, febrero bisiesto y el año", () => {
+    expect(daysBetween("2026-10-03", "2026-10-03")).toBe(0);
+    expect(daysBetween("2026-03-28", "2026-03-30")).toBe(2);
+    expect(daysBetween("2026-10-24", "2026-10-26")).toBe(2);
+    expect(daysBetween("2028-02-28", "2028-03-01")).toBe(2);
+    expect(daysBetween("2025-12-31", "2026-01-01")).toBe(1);
+    expect(daysBetween("2026-01-01", "2025-12-31")).toBe(-1);
+  });
+
+  it("dayIn da el día de calendario de un instante en la zona del usuario", () => {
+    expect(dayIn("2025-12-31T23:30:00Z", "Europe/Madrid")).toBe("2026-01-01");
+    expect(dayIn("2025-12-31T23:30:00Z", "America/New_York")).toBe("2025-12-31");
+    expect(dayIn("2026-03-29T00:30:00Z", "Europe/Madrid")).toBe("2026-03-29");
+    expect(dayIn("2026-10-24T22:30:00Z", "Europe/Madrid")).toBe("2026-10-25");
+    expect(dayIn("2026-10-24T22:30:00Z", "no/zona")).toBe("2026-10-25");
+  });
+
+  it("longDay y monthName, en español y en minúscula", () => {
+    expect(longDay("2026-10-03")).toBe("3 de octubre de 2026");
+    expect(longDay("2028-02-29")).toBe("29 de febrero de 2028");
+    expect(monthName("2026-10")).toBe("octubre de 2026");
+    expect(monthName("2000-01")).toBe("enero de 2000");
+  });
+
+  it("dayRange: un día, dentro de un mes, cruzando meses y cruzando años", () => {
+    expect(dayRange("2026-10-03", "2026-10-03")).toBe("el 3 de octubre de 2026");
+    expect(dayRange("2026-10-03", "2026-10-16")).toBe("del 3 al 16 de octubre de 2026");
+    expect(dayRange("2026-09-28", "2026-10-04")).toBe("del 28 de septiembre al 4 de octubre de 2026");
+    expect(dayRange("2025-12-28", "2026-01-03")).toBe("del 28 de diciembre de 2025 al 3 de enero de 2026");
+    expect(dayRange("2028-02-28", "2028-03-01")).toBe("del 28 de febrero al 1 de marzo de 2028");
   });
 });

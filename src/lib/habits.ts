@@ -82,8 +82,30 @@ const EMPTY_NAME = "Escribe un nombre";
 export const HabitName = z.string(EMPTY_NAME).trim().min(1, EMPTY_NAME).max(60, "Máximo 60 caracteres");
 const HabitId = z.uuid(GENERIC_ERROR);
 
+const HabitColorId = z.enum(COLOR_IDS, "Elige un color");
+
+export const DESCRIPTION_MAX = 280;
+export const DESCRIPTION_TOO_LONG = `La descripción admite ${DESCRIPTION_MAX} caracteres como máximo`;
+// Blank is null: the DB takes no empty description.
+const HabitDescription = z
+  .string(GENERIC_ERROR)
+  .trim()
+  .max(DESCRIPTION_MAX, DESCRIPTION_TOO_LONG)
+  .transform((description) => description || null);
+const TARGET_ERROR = "Elige un objetivo";
+const WeeklyTarget = z.number(TARGET_ERROR).int(TARGET_ERROR).min(1, TARGET_ERROR).max(7, TARGET_ERROR);
+
 // The object-level message covers a body that is not an object (forged request): zod's default is English.
-export const NewHabit = z.object({ name: HabitName, color: z.enum(COLOR_IDS, "Elige un color") }, GENERIC_ERROR);
+// Description and target are optional: the DB defaults are null and 7.
+export const NewHabit = z.object(
+  { name: HabitName, color: HabitColorId, description: HabitDescription.optional(), weekly_target: WeeklyTarget.optional() },
+  GENERIC_ERROR,
+);
+// The four columns of the habits update grant.
+export const EditHabit = z.object(
+  { id: HabitId, name: HabitName, color: HabitColorId, description: HabitDescription, weekly_target: WeeklyTarget },
+  GENERIC_ERROR,
+);
 export const RenameHabit = z.object({ id: HabitId, name: HabitName }, GENERIC_ERROR);
 export const HabitRef = z.object({ id: HabitId }, GENERIC_ERROR);
 // done is the intent (mark or unmark), not a toggle: a stale screen still ends in the state the user saw.

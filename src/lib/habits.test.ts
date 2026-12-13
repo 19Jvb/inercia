@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CheckIn, COLOR_IDS, HABIT_COLORS, habitColor, HabitRef, habitErrorMessage, historyHabitId, NewHabit, newHabitErrorMessage, RenameHabit } from "./habits";
+import { CheckIn, COLOR_IDS, DESCRIPTION_TOO_LONG, EditHabit, HABIT_COLORS, habitColor, HabitRef, habitErrorMessage, historyHabitId, NewHabit, newHabitErrorMessage, RenameHabit } from "./habits";
 
 const ID = "3f1c2a7e-9b4d-4e2a-8c1f-5d6e7f809a1b";
 const firstMessage = (result: { error?: { issues: { message: string }[] } }) => result.error?.issues[0].message;
@@ -134,5 +134,40 @@ describe("historyHabitId", () => {
     for (const path of ["/app", "/app/habitos", "/app/habitos/", `/app/habitos/${ID}/x`, `/habitos/${ID}`, `/x/app/habitos/${ID}`]) {
       expect(historyHabitId(path), path).toBeNull();
     }
+  });
+});
+
+describe("description and weekly target (T41)", () => {
+  const habit = { id: ID, name: "Leer", color: "blue", description: "Antes de dormir", weekly_target: 3 };
+
+  it("NewHabit: both optional (the DB defaults are null and 7), trimmed, and a blank description is null", () => {
+    expect(NewHabit.parse({ name: "Leer", color: "blue", description: "  Antes de dormir  ", weekly_target: 3 })).toEqual({
+      name: "Leer",
+      color: "blue",
+      description: "Antes de dormir",
+      weekly_target: 3,
+    });
+    expect(NewHabit.parse({ name: "Leer", color: "blue", description: " \n\t ", weekly_target: 7 }).description).toBeNull();
+  });
+
+  it("the description allows 280 characters after trimming and rejects 281 with a message that says 280", () => {
+    expect(EditHabit.safeParse({ ...habit, description: ` ${"x".repeat(280)} ` }).success).toBe(true);
+    expect(firstMessage(EditHabit.safeParse({ ...habit, description: "x".repeat(281) }))).toBe(DESCRIPTION_TOO_LONG);
+    expect(firstMessage(NewHabit.safeParse({ name: "Leer", color: "blue", description: "x".repeat(281) }))).toBe(DESCRIPTION_TOO_LONG);
+    expect(DESCRIPTION_TOO_LONG).toContain("280");
+  });
+
+  it.each([0, 8, 2.5, "3", null])("rejects a weekly target that is not an integer from 1 to 7 (%j)", (weekly_target) => {
+    expect(firstMessage(EditHabit.safeParse({ ...habit, weekly_target }))).toBe("Elige un objetivo");
+  });
+
+  it("EditHabit takes the four columns of the update grant, all of them required, with the rules of NewHabit", () => {
+    expect(EditHabit.parse({ ...habit, name: " Leer " })).toEqual(habit);
+    expect(EditHabit.parse({ ...habit, description: "" })).toEqual({ ...habit, description: null });
+    expect(EditHabit.safeParse({ id: ID, name: "Leer", color: "blue" }).success).toBe(false);
+    expect(firstMessage(EditHabit.safeParse({ ...habit, name: " " }))).toBe("Escribe un nombre");
+    expect(firstMessage(EditHabit.safeParse({ ...habit, color: "pink" }))).toBe("Elige un color");
+    expect(firstMessage(EditHabit.safeParse({ ...habit, id: "1" }))).toBe("No se pudo completar. Inténtalo de nuevo.");
+    expect(firstMessage(EditHabit.safeParse("x"))).toBe("No se pudo completar. Inténtalo de nuevo.");
   });
 });

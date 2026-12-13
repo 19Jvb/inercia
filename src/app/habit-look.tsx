@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { focusRing } from "@/app/ui";
 import { habitColor } from "@/lib/habits";
-import { currentStreak, habitStats, todayNudge } from "@/lib/streak";
+import { currentStreak, EVERY_DAY, habitStats, todayNudge, weeklyStreak } from "@/lib/streak";
 
 // The look of a habit card, shared by /app and the landing preview so both draw the same track, stats and heatmap.
 
@@ -56,20 +56,28 @@ export function SprinterLine({ lineRef }: { lineRef?: Ref<HTMLSpanElement> }) {
 // The stats as a lap board and, while today is unmarked, the nudge below them: outside the <dl>, so its values stay
 // as they are. The current streak leads, large and in the habit's tone; the best streak and the last 30 days are
 // small slates in ink, no wider than 8rem wherever the board sits. The three figures share one baseline.
+// With a weekly target (below 7) the streaks count weeks and the third slate is «Esta semana» N/M; the card says
+// «N de M esta semana» below the two streaks instead, where the daily nudge goes.
 export function HabitStats({
   marked,
   today,
   color,
+  target = EVERY_DAY,
+  card = false,
   streakRef,
 }: {
   marked: string[];
   today: string;
   color: string;
+  target?: number;
+  card?: boolean;
   streakRef?: Ref<HTMLElement>;
 }) {
-  const streak = currentStreak(marked, today);
-  const nudge = todayNudge(streak, marked.includes(today));
-  const stats = habitStats(marked, today);
+  const weekly = target < EVERY_DAY;
+  const nudge = weekly
+    ? card && `${weeklyStreak(marked, today, target).thisWeek} de ${target} esta semana`
+    : todayNudge(currentStreak(marked, today), marked.includes(today));
+  const stats = habitStats(marked, today, target).slice(0, weekly && card ? 2 : 3);
 
   return (
     <>
