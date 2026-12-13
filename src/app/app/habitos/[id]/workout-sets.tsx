@@ -2,24 +2,30 @@
 
 import { type ReactNode, type RefObject, startTransition, useActionState, useEffect, useId, useOptimistic, useRef, useState, useTransition } from "react";
 import { Spinner } from "@/app/spinner";
-import { focusRing, inputClass, primaryButton, secondaryButton } from "@/app/ui";
+import { inputClass, primaryButton, secondaryButton } from "@/app/ui";
 import { GENERIC_ERROR } from "@/lib/auth";
 import { type Day, daysBetween, longDay } from "@/lib/dates";
 import { type ActionResult, habitColor } from "@/lib/habits";
 import { withFallback } from "@/lib/with-fallback";
 import {
+  doubtfulWeight,
+  doubtText,
   exerciseKey,
   exercises,
   formatNumber,
   groupText,
   NewSets,
   newRecord,
+  newRecordRow,
   type Point,
   type Progression,
   progression,
   progressionStart,
   progressionSummary,
+  type RecordRow,
+  recordStands,
   records,
+  SET_GONE,
   setText,
   todaysExercises,
   type WorkoutSet,
@@ -34,10 +40,16 @@ const deleteAction = withFallback(deleteSet, failed);
 
 // The form's fields as typed. They travel in the state: React resets the form after each submission, back to these.
 type Fields = { exercise: string; sets: string; reps: string; kg: string };
-// `field` is the one the client-side error is about (its message goes under it); `saved` counts the sets logged.
-type FormState = Fields & { error: string | null; field: string | null; saved: number };
+// `field` is the one the client-side error is about (its message goes under it); `saved` counts the sets logged;
+// `doubt` asks about a weight that may be a typo, before saving it.
+type FormState = Fields & { error: string | null; field: string | null; doubt: string | null; saved: number };
 type LogResult = { ok: true } | { ok: false; error: string; field?: string };
+// The «Nuevo récord …» notice, with the record it names: it goes when a delete leaves that record unreached.
+type RecordNotice = { text: string; key: string; row: RecordRow };
 const FIELDS: (string | null)[] = ["exercise", "sets", "reps", "kg"];
+
+// The section «Series de hoy», the target of «Apuntar series» in the header.
+const SETS_ID = "series-de-hoy";
 
 const fieldsOf = (formData: FormData): Fields => ({
   exercise: String(formData.get("exercise") ?? ""),
@@ -46,24 +58,46 @@ const fieldsOf = (formData: FormData): Fields => ({
   kg: String(formData.get("kg") ?? ""),
 });
 
+// In the header of a habit with sets: straight to «Series de hoy», with focus on «Ejercicio». The browser scrolls to
+// the section and leaves focus on no element (the section is not focusable): the field takes it on the next frame,
+// without scrolling again.
+export function SetsShortcut() {
+  return (
+    <a
+      href={`#${SETS_ID}`}
+      onClick={() =>
+        requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`#${SETS_ID} input[name="exercise"]`)?.focus({ preventScroll: true }))
+      }
+      className={secondaryButton}
+    >
+      Apuntar series
+    </a>
+  );
+}
+
 // Below the calendar: today's sets of the habit, and for the exercise of the chart its progression and its records.
 // Folded into «Apuntar series» while the habit has no sets at all. Logging and deleting revalidate the page, which
 // brings the sets back from the server; a delete hides its set at once and comes back if it fails.
 export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; sets: WorkoutSet[]; today: Day; color: string }) {
   const [shown, hideSet] = useOptimistic(sets, (current, id: string) => current.filter((set) => set.id !== id));
-  const [record, setRecord] = useState("");
+  const [record, setRecord] = useState<RecordNotice | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [repeating, startRepeat] = useTransition();
   const [deleting, startDelete] = useTransition();
   const [chosen, setChosen] = useState<string | null>(null);
+  // The state whose doubt «Corregir» closed.
+  const [corrected, setCorrected] = useState<FormState | null>(null);
   const repsRef = useRef<HTMLInputElement>(null);
+  const kgRef = useRef<HTMLInputElement>(null);
+  const correctRef = useRef<HTMLButtonElement>(null);
   const id = useId();
 
   // The same rules as the server (NewSets) before sending. A logged set is checked against the records its exercise
-  // already had; the notice is replaced on every submission. It shows when the submission ends (in its transition):
-  // shown earlier, the form could still be reset under whatever is typed next.
+  // already had; the notice is replaced on every submission, and the chart and «Récords» move to that exercise. They
+  // change when the submission ends (in its transition): earlier, the form could still be reset under whatever is
+  // typed next.
   async function log(fields: Fields): Promise<LogResult> {
-    setRecord("");
+    setRecord(null);
     const checked = NewSets.safeParse({ habitId, ...fields });
     if (!checked.success) {
       const [issue] = checked.error.issues;
@@ -72,28 +106,60 @@ export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; 
     const result = await addAction({ habitId, ...fields });
     if (result.ok) {
       const { exercise, sets: count, reps, kg } = checked.data;
-      const previous = sets.filter((set) => exerciseKey(set.exercise) === exerciseKey(exercise));
+      const key = exerciseKey(exercise);
+      const previous = shown.filter((set) => exerciseKey(set.exercise) === key);
       const added = Array.from({ length: count }, (_, i) => ({ id: `new-${i}`, day: today, exercise, reps, kg }));
-      startTransition(() => setRecord(newRecord(previous, added, exercise) ?? ""));
+      const row = newRecordRow(previous, added);
+      const text = newRecord(previous, added, exercise);
+      startTransition(() => {
+        setRecord(row && text ? { text, key, row } : null);
+        setChosen(key);
+      });
     }
     return result;
+  }
+
+  // A weight over 1,5 × the exercise's best is asked about before saving: «Apuntar igualmente» sends the same
+  // submission again with confirm=1, which saves it if nothing changed since the question.
+  function doubtOf(fields: Fields): string | null {
+    const checked = NewSets.safeParse({ habitId, ...fields });
+    if (!checked.success) return null;
+    const doubt = doubtfulWeight(shown, checked.data.exercise, checked.data.kg);
+    return doubt && doubtText(checked.data.kg, doubt);
   }
 
   const [state, submit, saving] = useActionState(
     async (prev: FormState, formData: FormData): Promise<FormState> => {
       const fields = fieldsOf(formData);
+      const doubt = doubtOf(fields);
+      if (doubt && !(formData.get("confirm") === "1" && doubt === prev.doubt)) {
+        return { ...fields, error: null, field: null, doubt, saved: prev.saved };
+      }
       const result = await log(fields);
       // Logged: the next set is usually the same exercise and weight, so only «Series» goes back to 1.
-      if (result.ok) return { ...fields, sets: "1", error: null, field: null, saved: prev.saved + 1 };
-      return { ...fields, error: result.error, field: result.field ?? null, saved: prev.saved };
+      if (result.ok) return { ...fields, sets: "1", error: null, field: null, doubt: null, saved: prev.saved + 1 };
+      return { ...fields, error: result.error, field: result.field ?? null, doubt: null, saved: prev.saved };
     },
-    { exercise: "", sets: "1", reps: "", kg: "", error: null, field: null, saved: 0 },
+    // «Ejercicio» starts with the exercise of the last set logged today: usually the next one too.
+    {
+      exercise: sets.filter((set) => set.day === today).at(-1)?.exercise ?? "",
+      sets: "1",
+      reps: "",
+      kg: "",
+      error: null,
+      field: null,
+      doubt: null,
+      saved: 0,
+    },
   );
 
   const hasSets = shown.length > 0;
-  // After logging, focus goes back to «Repeticiones», also when the first set unfolds the section (a new form).
+  const doubt = corrected === state ? null : state.doubt;
+  // A question takes focus to «Corregir». After logging, focus goes back to «Repeticiones», also when the first set
+  // unfolds the section (a new form).
   useEffect(() => {
-    if (state.saved > 0 && state.error === null) repsRef.current?.focus();
+    if (state.doubt) correctRef.current?.focus();
+    else if (state.saved > 0 && state.error === null) repsRef.current?.focus();
   }, [state, hasSets]);
 
   function repeat(set: WorkoutSet) {
@@ -104,19 +170,57 @@ export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; 
     });
   }
 
-  function remove(setId: string) {
+  // Once the set is gone (deleted now, or already), the record notice goes if what is left no longer reaches it.
+  function remove(target: WorkoutSet) {
     setListError(null);
     startDelete(async () => {
-      hideSet(setId);
-      const result = await deleteAction({ habitId, id: setId });
+      hideSet(target.id);
+      const result = await deleteAction({ habitId, id: target.id });
       if (!result.ok) setListError(result.error);
+      if (result.ok || result.error === SET_GONE) {
+        const rest = (key: string) => shown.filter((set) => set.id !== target.id && exerciseKey(set.exercise) === key);
+        setRecord((current) => (current && !recordStands(rest(current.key), current.row) ? null : current));
+      }
     });
   }
 
   const all = exercises(shown);
   const last = shown.filter((set) => set.day === today).at(-1);
   const form = (
-    <SetForm state={state} submit={submit} saving={saving} names={all.map((e) => e.name)} repsRef={repsRef}>
+    <SetForm
+      state={state}
+      submit={submit}
+      saving={saving}
+      names={all.map((e) => e.name)}
+      repsRef={repsRef}
+      kgRef={kgRef}
+      doubt={
+        doubt && (
+          <div className="flex flex-col gap-3 rounded-[3px] border border-tinta/40 bg-tiza p-3">
+            <p role="alert" className="font-medium break-words text-tinta">
+              {doubt}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                ref={correctRef}
+                onClick={() => {
+                  setCorrected(state);
+                  kgRef.current?.focus();
+                }}
+                className={secondaryButton}
+              >
+                Corregir
+              </button>
+              <button type="submit" name="confirm" value="1" disabled={saving} className={primaryButton}>
+                {saving && <Spinner />}
+                Apuntar igualmente
+              </button>
+            </div>
+          </div>
+        )
+      }
+    >
       {last && (
         <button type="button" onClick={() => repeat(last)} disabled={repeating} className={secondaryButton}>
           {repeating && <Spinner />}
@@ -126,19 +230,18 @@ export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; 
     </SetForm>
   );
 
+  // No sets yet: a discreet fold at the end of the page (the page puts it after «Constancia»).
   if (!hasSets) {
     return (
-      <details className="group rounded-sm border border-tinta/15 bg-white p-4 sm:p-6">
-        <summary
-          className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-[3px] font-display text-2xl font-bold text-tinta [&::-webkit-details-marker]:hidden ${focusRing}`}
-        >
+      <details className="group">
+        <summary className={`${secondaryButton} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
           Apuntar series
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0 group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="m6 9 6 6 6-6" />
           </svg>
         </summary>
         {/* Closed, Chrome still lays the form out: invisible keeps it out of any check of what is on screen. */}
-        <div className="invisible mt-4 group-open:visible">{form}</div>
+        <div className={`invisible mt-4 group-open:visible ${sectionClass}`}>{form}</div>
       </details>
     );
   }
@@ -150,13 +253,13 @@ export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; 
 
   return (
     <>
-      <section aria-labelledby={`${id}-sets`} className={sectionClass}>
+      <section id={SETS_ID} aria-labelledby={`${id}-sets`} className={sectionClass}>
         <h2 id={`${id}-sets`} className={headingClass}>
           Series de hoy
         </h2>
         {form}
         <p role="status" className="break-words">
-          {record && <span className="inline-block rounded-[3px] bg-tinta px-3 py-1.5 text-sm font-semibold text-tiza">{record}</span>}
+          {record && <span className="inline-block rounded-[3px] bg-tinta px-3 py-1.5 text-sm font-semibold text-tiza">{record.text}</span>}
         </p>
         <ErrorMessage id={`${id}-list-error`} error={listError} />
         {todays.length === 0 ? (
@@ -176,7 +279,7 @@ export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; 
                           type="button"
                           aria-label={label}
                           title={label}
-                          onClick={() => remove(group.last.id)}
+                          onClick={() => remove(group.last)}
                           disabled={deleting}
                           className={`${iconButton} disabled:cursor-not-allowed disabled:opacity-60`}
                         >
@@ -217,7 +320,11 @@ export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; 
             ))}
           </select>
         </div>
-        <ProgressionChart summary={progressionSummary(selected.name, shownProgression)} progression={shownProgression} today={today} color={color} />
+        {shownProgression.points.length > 0 ? (
+          <ProgressionChart summary={progressionSummary(selected.name, shownProgression)} progression={shownProgression} today={today} color={color} />
+        ) : (
+          <p className="text-secundario">Sin sesiones en los últimos 12 meses.</p>
+        )}
       </section>
       <section aria-labelledby={`${id}-records`} className={sectionClass}>
         <h2 id={`${id}-records`} className={headingClass}>
@@ -225,11 +332,11 @@ export function WorkoutSets({ habitId, sets, today, color }: { habitId: string; 
         </h2>
         <p className="break-words text-secundario">{selected.name}</p>
         {/* Not a <dl>: the stats board above is the page's only one. */}
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3 sm:grid-cols-4">
           {records(selected.sets).map((row) => (
-            <li key={row.label} className="flex flex-col gap-1 rounded-[3px] bg-tinta px-3 py-2">
-              <span className="text-[11px] text-sobre-tinta">{row.label}</span>
-              <span className="font-display text-xl font-semibold text-tiza tabular-nums">{row.text}</span>
+            <li key={row.label} className="flex min-w-0 flex-col gap-1 rounded-[3px] bg-tinta px-3 py-2">
+              <span className="text-xs text-sobre-tinta">{row.label}</span>
+              <span className="font-display text-xl font-semibold break-words text-tiza tabular-nums">{row.text}</span>
               <span className="text-xs text-sobre-tinta">{longDay(row.day)}</span>
             </li>
           ))}
@@ -245,6 +352,8 @@ function SetForm({
   saving,
   names,
   repsRef,
+  kgRef,
+  doubt,
   children,
 }: {
   state: FormState;
@@ -252,6 +361,8 @@ function SetForm({
   saving: boolean;
   names: string[];
   repsRef: RefObject<HTMLInputElement | null>;
+  kgRef: RefObject<HTMLInputElement | null>;
+  doubt: ReactNode;
   children: ReactNode;
 }) {
   const id = useId();
@@ -284,7 +395,7 @@ function SetForm({
         </datalist>
         <ErrorMessage id={`${id}-exercise-error`} error={fieldError("exercise")} />
       </div>
-      <div className="grid grid-cols-3 items-start gap-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,6rem),1fr))] items-start gap-3">
         <div className="flex flex-col gap-1">
           {label("sets", "Series")}
           <input {...field("sets")} type="number" inputMode="numeric" min={1} max={20} />
@@ -297,7 +408,7 @@ function SetForm({
         </div>
         <div className="flex flex-col gap-1">
           {label("kg", "Kg")}
-          <input {...field("kg")} type="text" inputMode="decimal" autoComplete="off" />
+          <input {...field("kg")} ref={kgRef} type="text" inputMode="decimal" autoComplete="off" />
           <ErrorMessage id={`${id}-kg-error`} error={fieldError("kg")} />
         </div>
       </div>
@@ -309,6 +420,7 @@ function SetForm({
         </button>
         {children}
       </div>
+      {doubt}
     </form>
   );
 }
@@ -338,7 +450,7 @@ function ProgressionChart({ summary, progression, today, color }: { summary: str
           <rect key={point.day} x={x(point)} y={y(point)} width={8} height={8} rx={2} transform="translate(-4 -4)" fill="currentColor" />
         ))}
       </svg>
-      <DataDetails>
+      <DataDetails label="Datos de la progresión">
         <table className="invisible mt-2 w-full text-sm group-open:visible">
           <thead>
             <tr className="border-b border-tinta/15 text-left">

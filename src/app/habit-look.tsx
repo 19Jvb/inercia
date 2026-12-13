@@ -1,13 +1,14 @@
 import type { Ref } from "react";
 import { focusRing } from "@/app/ui";
 import { habitColor } from "@/lib/habits";
-import { currentStreak, EVERY_DAY, habitStats, todayNudge, weeklyStreak } from "@/lib/streak";
+import { currentStreak, EVERY_DAY, habitStats, todayNudge, weeklyGoal } from "@/lib/streak";
 
 // The look of a habit card, shared by /app and the landing preview so both draw the same track, stats and heatmap.
 
-// Empty and future cells are outlined in 60% ink: 3:1 or more on white (WCAG 1.4.11).
+// Empty and future cells are outlined in 60% ink: 3:1 or more on white (WCAG 1.4.11). In px: a picture, it keeps its
+// size when the text grows, so the map still fits a phone with the text at 200 %.
 export const cellClass = (done: boolean, future: boolean, color: string) =>
-  `size-3 rounded-[2px] border ${future ? "border-dashed border-tinta/60" : done ? habitColor(color).done : "border-tinta/60"}`;
+  `size-[12px] rounded-[2px] border ${future ? "border-dashed border-tinta/60" : done ? habitColor(color).done : "border-tinta/60"}`;
 
 // The gap between two days. Between two marked ones it is the stretch of impulse: filled in their tone at their full
 // height, and with the corners they share squared (joinedCorners) both days read as one band, even with the 3 px
@@ -53,11 +54,15 @@ export function SprinterLine({ lineRef }: { lineRef?: Ref<HTMLSpanElement> }) {
   return <span ref={lineRef} aria-hidden="true" className="absolute inset-x-1 -bottom-1.5 h-[3px] origin-left bg-esprinter" />;
 }
 
+const WEEK_DONE = "Semana cumplida";
+
 // The stats as a lap board and, while today is unmarked, the nudge below them: outside the <dl>, so its values stay
-// as they are. The current streak leads, large and in the habit's tone; the best streak and the last 30 days are
-// small slates in ink, no wider than 8rem wherever the board sits. The three figures share one baseline.
+// as they are. The current streak leads, large and in the habit's tone, its figure large and its unit smaller; the best
+// streak and the last 30 days are small slates in ink, from 5.5 to 8rem wide. The three figures share one baseline, and
+// a slate that does not fit goes down a row (a phone at 320 px or the text at 200 %) instead of overlapping the streak.
 // With a weekly target (below 7) the streaks count weeks and the third slate is «Esta semana» N/M; the card says
-// «N de M esta semana» below the two streaks instead, where the daily nudge goes.
+// «N de M esta semana» below the two streaks instead, where the daily nudge goes. Both add «Semana cumplida» once the
+// week is done.
 export function HabitStats({
   marked,
   today,
@@ -74,29 +79,38 @@ export function HabitStats({
   streakRef?: Ref<HTMLElement>;
 }) {
   const weekly = target < EVERY_DAY;
+  const goal = weeklyGoal(marked, today, today, target);
   const nudge = weekly
-    ? card && `${weeklyStreak(marked, today, target).thisWeek} de ${target} esta semana`
+    ? card && `${goal.thisWeek} de ${target} esta semana${goal.done ? ` · ${WEEK_DONE}` : ""}`
     : todayNudge(currentStreak(marked, today), marked.includes(today));
   const stats = habitStats(marked, today, target).slice(0, weekly && card ? 2 : 3);
 
   return (
     <>
-      <dl className="grid grid-cols-[auto_minmax(0,8rem)_minmax(0,8rem)] items-baseline-last justify-start gap-2 sm:gap-3">
-        {stats.map(([term, value], i) =>
-          i === 0 ? (
-            <div key={term} className="flex min-w-0 flex-col">
-              <dt className="text-xs text-secundario">{term}</dt>
-              <dd ref={streakRef} className={`font-display text-4xl leading-none font-bold tabular-nums ${habitColor(color).streak}`}>
+      <dl className="flex flex-wrap items-baseline-last gap-2 sm:gap-3">
+        {stats.map(([term, value], i) => {
+          if (i === 0) {
+            const [figure, ...unit] = value.split(" ");
+            return (
+              <div key={term} className="flex min-w-0 flex-col">
+                <dt className="text-xs text-secundario">{term}</dt>
+                <dd ref={streakRef} className={`font-display text-4xl leading-none font-bold tabular-nums ${habitColor(color).streak}`}>
+                  {figure}
+                  <span className="text-xl"> {unit.join(" ")}</span>
+                </dd>
+              </div>
+            );
+          }
+          return (
+            <div key={term} className="flex max-w-32 min-w-0 grow basis-22 flex-col rounded-[3px] bg-tinta px-2.5 py-1.5">
+              <dt className="text-xs leading-tight text-sobre-tinta">{term}</dt>
+              <dd className="font-display text-xl leading-tight font-semibold break-words text-tiza tabular-nums">
                 {value}
+                {weekly && i === 2 && goal.done && <span className="block font-sans text-xs font-normal text-sobre-tinta"> {WEEK_DONE}</span>}
               </dd>
             </div>
-          ) : (
-            <div key={term} className="flex min-w-0 flex-col rounded-[3px] bg-tinta px-2.5 py-1.5">
-              <dt className="text-[11px] leading-tight text-sobre-tinta">{term}</dt>
-              <dd className="font-display text-xl leading-tight font-semibold text-tiza tabular-nums">{value}</dd>
-            </div>
-          ),
-        )}
+          );
+        })}
       </dl>
       {nudge && <p className="text-sm text-secundario">{nudge}</p>}
     </>
@@ -108,7 +122,7 @@ const rowLabels = ["L", "", "X", "", "V", "", ""];
 
 export function HeatmapRowLabels() {
   return (
-    <div aria-hidden="true" className="grid grid-rows-7 gap-[3px] text-[10px] leading-3 text-secundario">
+    <div aria-hidden="true" className="grid grid-rows-[repeat(7,12px)] gap-[3px] text-xs leading-[12px] text-secundario">
       {rowLabels.map((label, i) => (
         <span key={i}>{label}</span>
       ))}

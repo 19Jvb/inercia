@@ -383,7 +383,7 @@ function Heatmap({ habit, marked, today }: { habit: Habit; marked: string[]; tod
       </div>
       <div aria-hidden="true" className="flex flex-col gap-1 text-xs text-secundario">
         <span>Últimas 12 semanas</span>
-        <span className="flex gap-3">
+        <span className="flex flex-wrap gap-x-3 gap-y-1">
           {(
             [
               ["Cumplido", true, false],
@@ -484,8 +484,9 @@ function DayButtons({ habit, days, marked }: { habit: Habit; days: WeekDay[]; ma
   return (
     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-8">
       <div className="flex flex-col gap-3">
-        {/* The stretch of impulse follows the optimistic days. */}
-        <div className="flex items-center">
+        {/* The stretch of impulse follows the optimistic days. Where the 7 slats do not fit in a row (a phone at 320 px or
+            the text at 200 %, measured on the card), they wrap with plain gaps and no stretches, never below 44 px. */}
+        <div className="flex flex-wrap items-center gap-2 @min-[19.5rem]:flex-nowrap @min-[19.5rem]:gap-0 [&>[data-link]]:hidden @min-[19.5rem]:[&>[data-link]]:block">
           {days.map(({ day, label, initial, date }, i) => {
             const linked = i > 0 && shown.includes(day) && shown.includes(days[i - 1].day);
             const linkedRight = i < days.length - 1 && shown.includes(day) && shown.includes(days[i + 1].day);
@@ -585,7 +586,7 @@ export function HabitItem({ habit, days, marked, index }: { habit: Habit; days: 
     <li
       ref={rowRef}
       data-habit
-      className={`flex flex-col gap-3 rounded-sm border border-tinta/15 bg-white p-3 sm:p-4 motion-safe:transition-[opacity,scale] motion-reduce:transition-opacity duration-150 ease-out ${leaving ? "opacity-0 motion-safe:scale-[0.98]" : ""}`}
+      className={`@container flex flex-col gap-3 rounded-sm border border-tinta/15 bg-white p-3 sm:p-4 motion-safe:transition-[opacity,scale] motion-reduce:transition-opacity duration-150 ease-out ${leaving ? "opacity-0 motion-safe:scale-[0.98]" : ""}`}
     >
       <div className="flex items-center gap-2 sm:gap-3">
         <span aria-hidden="true" className={`size-4 shrink-0 rounded-full ${habitColor(habit.color).swatch}`} />

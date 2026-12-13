@@ -14,9 +14,9 @@ import { ErrorMessage, type Habit, HabitFields, type HabitFormState, habitInput,
 
 const updateAction = withFallback(updateHabit, { ok: false, error: GENERIC_ERROR });
 
-// The history's header under the h1: the description in full and «Editar», which swaps them for the edit form.
-// Closing the form (saved, «Cancelar» or Escape) sends focus back to «Editar».
-function HabitEditor({ habit }: { habit: Habit }) {
+// The history's header under the h1: the description in full and «Editar», which swaps them for the edit form, with
+// `children` beside it. Closing the form (saved, «Cancelar» or Escape) sends focus back to «Editar».
+function HabitEditor({ habit, children }: { habit: Habit; children: ReactNode }) {
   const [editing, setEditing] = useState(false);
   const focusEdit = useRef(false);
 
@@ -29,25 +29,29 @@ function HabitEditor({ habit }: { habit: Habit }) {
   return (
     <>
       {habit.description && <p className="max-w-prose break-words whitespace-pre-line text-secundario">{habit.description}</p>}
-      <button
-        type="button"
-        ref={(button) => {
-          if (button && focusEdit.current) {
-            focusEdit.current = false;
-            button.focus();
-          }
-        }}
-        onClick={() => setEditing(true)}
-        className={`${secondaryButton} self-start`}
-      >
-        Editar
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          ref={(button) => {
+            if (button && focusEdit.current) {
+              focusEdit.current = false;
+              button.focus();
+            }
+          }}
+          onClick={() => setEditing(true)}
+          className={secondaryButton}
+        >
+          Editar
+        </button>
+        {children}
+      </div>
     </>
   );
 }
 
 // The same rules as the server (EditHabit) before sending: the server checks them again. Saved, the revalidated page
-// brings the new name, description and stats.
+// brings the new name, description and stats. Escape cancels, except from «Objetivo»: closing its list with Escape
+// reaches the form too, and must not throw away what was typed.
 function EditHabitForm({ habit, onDone }: { habit: Habit; onDone: () => void }) {
   const [state, save, saving] = useActionState(
     async (prev: HabitFormState, formData: FormData): Promise<HabitFormState> => {
@@ -74,7 +78,7 @@ function EditHabitForm({ habit, onDone }: { habit: Habit; onDone: () => void }) 
       action={save}
       aria-label={`Editar ${habit.name}`}
       onKeyDown={(event) => {
-        if (event.key === "Escape") onDone();
+        if (event.key === "Escape" && !(event.target instanceof HTMLSelectElement)) onDone();
       }}
       className="flex flex-col gap-4 rounded-sm border border-tinta/15 bg-white p-4 sm:p-6"
     >
@@ -101,6 +105,7 @@ export function HabitHistory({
   today,
   weeks,
   heading,
+  shortcut,
   children,
 }: {
   habit: Habit;
@@ -108,6 +113,7 @@ export function HabitHistory({
   today: Day;
   weeks: (Day | null)[][];
   heading: ReactNode;
+  shortcut?: ReactNode;
   children: ReactNode;
 }) {
   const { shown, toggle, error, announcement, streakRef, lineRef, last } = useCheckIns(habit, marked, today);
@@ -118,54 +124,58 @@ export function HabitHistory({
     <>
       <div className="flex flex-col gap-3">
         {heading}
-        <HabitEditor habit={habit} />
+        <HabitEditor habit={habit}>{shortcut}</HabitEditor>
         <HabitStats marked={shown} today={today} color={habit.color} target={habit.weekly_target} streakRef={streakRef} />
       </div>
       <div className="flex flex-col gap-4 rounded-sm border border-tinta/15 bg-white p-3 sm:p-4">
         {children}
-        <div className="flex flex-col gap-2 sm:w-fit">
-          <div aria-hidden="true" className="flex">
-            {WEEKDAY_LETTERS.map((letter, i) => (
-              <Fragment key={letter}>
-                {i > 0 && <StretchLink linked={false} color={habit.color} />}
-                <span className="w-11 shrink-0 text-center text-xs font-semibold text-secundario">{letter}</span>
-              </Fragment>
+        {/* A week keeps its 7 slats of 44 px: where they do not fit (a phone at 320 px or the text at 200 %), the month
+            scrolls sideways inside its box, never the page. The padding keeps focus rings and the sprinter line in view. */}
+        <div className="-m-2 overflow-x-auto p-2">
+          <div className="flex w-max min-w-full flex-col gap-2 sm:min-w-0">
+            <div aria-hidden="true" className="flex">
+              {WEEKDAY_LETTERS.map((letter, i) => (
+                <Fragment key={letter}>
+                  {i > 0 && <StretchLink linked={false} color={habit.color} />}
+                  <span className="w-11 shrink-0 text-center text-xs font-semibold text-secundario">{letter}</span>
+                </Fragment>
+              ))}
+            </div>
+            {weeks.map((week) => (
+              <div key={week.find((day) => day !== null)} className="flex items-center">
+                {week.map((day, i) => {
+                  const left = i > 0 && isOn(day) && isOn(week[i - 1]);
+                  const right = i < week.length - 1 && isOn(day) && isOn(week[i + 1]);
+                  return (
+                    <Fragment key={i}>
+                      {i > 0 && <StretchLink linked={left} color={habit.color} from={last === week[i - 1] ? "right" : "left"} />}
+                      {day === null ? (
+                        <span className="size-11 shrink-0" />
+                      ) : day > today ? (
+                        <span
+                          aria-hidden="true"
+                          className="flex size-11 shrink-0 items-center justify-center rounded-[3px] border border-dashed border-tinta/40 text-sm text-secundario tabular-nums"
+                        >
+                          {Number(day.slice(8))}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-pressed={shown.includes(day)}
+                          aria-label={`${dayInMonthName(day)}${day === today ? ", hoy" : ""}`}
+                          onClick={() => toggle(day)}
+                          className={`${dayButtonClass(left, right)} text-sm font-semibold tabular-nums`}
+                        >
+                          <DayFill color={habit.color} today={day === today} lineRef={lineRef} />
+                          <span className="relative">{Number(day.slice(8))}</span>
+                        </button>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </div>
             ))}
           </div>
-          {weeks.map((week) => (
-            <div key={week.find((day) => day !== null)} className="flex items-center">
-              {week.map((day, i) => {
-                const left = i > 0 && isOn(day) && isOn(week[i - 1]);
-                const right = i < week.length - 1 && isOn(day) && isOn(week[i + 1]);
-                return (
-                  <Fragment key={i}>
-                    {i > 0 && <StretchLink linked={left} color={habit.color} from={last === week[i - 1] ? "right" : "left"} />}
-                    {day === null ? (
-                      <span className="size-11 shrink-0" />
-                    ) : day > today ? (
-                      <span
-                        aria-hidden="true"
-                        className="flex size-11 shrink-0 items-center justify-center rounded-[3px] border border-dashed border-tinta/40 text-sm text-secundario tabular-nums"
-                      >
-                        {Number(day.slice(8))}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        aria-pressed={shown.includes(day)}
-                        aria-label={`${dayInMonthName(day)}${day === today ? ", hoy" : ""}`}
-                        onClick={() => toggle(day)}
-                        className={`${dayButtonClass(left, right)} text-sm font-semibold tabular-nums`}
-                      >
-                        <DayFill color={habit.color} today={day === today} lineRef={lineRef} />
-                        <span className="relative">{Number(day.slice(8))}</span>
-                      </button>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </div>
-          ))}
         </div>
         <ErrorMessage id={`${id}-error`} error={error} />
       </div>

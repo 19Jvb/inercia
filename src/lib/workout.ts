@@ -52,6 +52,9 @@ export const NewSets = z.object(
   GENERIC_ERROR,
 );
 
+// Deleting a set that is no longer there: deleted in another tab, or it became yesterday's.
+export const SET_GONE = "Esa serie ya no está.";
+
 export const SetRef = z.object({ habitId: z.uuid(GENERIC_ERROR), id: z.uuid(GENERIC_ERROR) }, GENERIC_ERROR);
 
 const NUMBER = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
@@ -190,14 +193,34 @@ export function records(sets: WorkoutSet[]): RecordRow[] {
   return rows;
 }
 
-// «Nuevo récord de peso máximo en Press banca: 62,5 kg × 8» when the new sets beat a record the exercise already had
-// (earlier days or earlier today): the first one beaten, in the order of the records. The first set of an exercise,
-// or the first of a kind (the first with weight), has nothing to beat.
-export function newRecord(previous: WorkoutSet[], added: WorkoutSet[], name: string): string | null {
+// The record the new sets beat, of those the exercise already had (earlier days or earlier today): the first one, in
+// the order of the records. The first set of an exercise, or the first of a kind (the first with weight), has nothing
+// to beat.
+export function newRecordRow(previous: WorkoutSet[], added: WorkoutSet[]): RecordRow | null {
   const before = records(previous);
-  for (const row of records([...previous, ...added])) {
-    const old = before.find((r) => r.label === row.label);
-    if (old && row.value > old.value) return `Nuevo récord de ${row.kind} en ${name}: ${row.text}`;
-  }
-  return null;
+  return records([...previous, ...added]).find((row) => before.some((old) => old.label === row.label && row.value > old.value)) ?? null;
 }
+
+// «Nuevo récord de peso máximo en Press banca: 62,5 kg × 8».
+export function newRecord(previous: WorkoutSet[], added: WorkoutSet[], name: string): string | null {
+  const row = newRecordRow(previous, added);
+  return row ? `Nuevo récord de ${row.kind} en ${name}: ${row.text}` : null;
+}
+
+// Whether the exercise's sets still reach a record (after a delete, its notice goes if they do not).
+export const recordStands = (sets: WorkoutSet[], row: RecordRow) => records(sets).some((r) => r.label === row.label && r.value >= row.value);
+
+export type Doubt = { max: number; name: string };
+
+// A weight that may be a typo: more than 1,5 × the heaviest earlier set with weight of the exercise (any day, today
+// too), compared in hundredths so the limit itself never counts. `name` is how its most recent set spells it. Null with
+// nothing to compare with. It is only asked about, never refused.
+export function doubtfulWeight(previous: WorkoutSet[], exercise: string, kg: number): Doubt | null {
+  const same = previous.filter((set) => exerciseKey(set.exercise) === exerciseKey(exercise));
+  const max = same.reduce((top, set) => Math.max(top, set.kg), 0);
+  if (max === 0 || Math.round(kg * 100) * 2 <= Math.round(max * 100) * 3) return null;
+  return { max, name: same[same.length - 1].exercise };
+}
+
+// «¿100 kg? Tu máximo en Press banca es 60 kg.»
+export const doubtText = (kg: number, { max, name }: Doubt) => `¿${formatNumber(kg)} kg? Tu máximo en ${name} es ${formatNumber(max)} kg.`;

@@ -12,7 +12,7 @@ import type { WorkoutSet } from "@/lib/workout";
 import { HabitListNotice } from "../../habit-forms";
 import { HabitGone, HabitHistory } from "./habit-history";
 import { HabitInsights } from "./habit-insights";
-import { WorkoutSets } from "./workout-sets";
+import { SetsShortcut, WorkoutSets } from "./workout-sets";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -88,23 +88,30 @@ export default async function HistoryPage({ params, searchParams }: Props) {
                 {habit.name}
               </h1>
             }
+            shortcut={sets?.length ? <SetsShortcut /> : null}
           >
             <MonthNav id={habit.id} month={month} today={today} />
           </HabitHistory>
-          {sets ? (
-            <WorkoutSets habitId={habit.id} sets={sets} today={today} color={habit.color} />
-          ) : (
-            <p role="alert" className="font-medium text-aviso">
-              No se pudieron cargar las series. Recarga la página para intentarlo de nuevo.
-            </p>
-          )}
-          <HabitInsights
-            days={days}
-            created={dayIn(habit.created_at, timeZone)}
-            today={today}
-            target={habit.weekly_target}
-            color={habit.color}
-          />
+          {/* With sets they go right below the calendar; without, their fold goes at the end. Keyed, so logging the
+              first set moves the same form up instead of mounting a new one. */}
+          {[
+            sets === null ? (
+              <p key="sets-error" role="alert" className="font-medium text-aviso">
+                No se pudieron cargar las series. Recarga la página para intentarlo de nuevo.
+              </p>
+            ) : sets.length ? (
+              <WorkoutSets key="sets" habitId={habit.id} sets={sets} today={today} color={habit.color} />
+            ) : null,
+            <HabitInsights
+              key="insights"
+              days={days}
+              created={dayIn(habit.created_at, timeZone)}
+              today={today}
+              target={habit.weekly_target}
+              color={habit.color}
+            />,
+            sets?.length === 0 ? <WorkoutSets key="sets" habitId={habit.id} sets={sets} today={today} color={habit.color} /> : null,
+          ]}
         </HabitListNotice>
       ) : habit === null && !failed ? (
         <HabitGone />

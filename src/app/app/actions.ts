@@ -19,7 +19,7 @@ import {
 } from "@/lib/habits";
 import { createClient } from "@/lib/supabase/server";
 import { userTimeZone, userToday } from "@/lib/user-today";
-import { NewSets, SetRef, setsErrorMessage } from "@/lib/workout";
+import { NewSets, SET_GONE, SetRef, setsErrorMessage } from "@/lib/workout";
 
 type SignOutState = { error: string } | null;
 type LinkCodeResult = { ok: true; code: string } | { ok: false; error: string };
@@ -171,7 +171,8 @@ export async function addSets(input: unknown): Promise<ActionResult> {
   return { ok: true };
 }
 
-// One set of today, by id. Already gone (a stale screen) is what the user asked for.
+// One set of today, by id. One no longer there (deleted in another tab, or it became yesterday's) is said, and the
+// revalidated page drops it from the list.
 export async function deleteSet(input: unknown): Promise<ActionResult> {
   const parsed = SetRef.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -183,11 +184,16 @@ export async function deleteSet(input: unknown): Promise<ActionResult> {
   } = await supabase.auth.getUser();
   if (!user) return SESSION_EXPIRED;
 
-  const { error } = await supabase.from("workout_sets").delete().eq("id", id).eq("habit_id", habitId).eq("day", await userToday());
+  const { error, count } = await supabase
+    .from("workout_sets")
+    .delete({ count: "exact" })
+    .eq("id", id)
+    .eq("habit_id", habitId)
+    .eq("day", await userToday());
   if (error) return { ok: false, error: GENERIC_ERROR };
 
   revalidatePath(`/app/habitos/${habitId}`);
-  return { ok: true };
+  return count === 1 ? { ok: true } : { ok: false, error: SET_GONE };
 }
 
 // Creates the 3 sample habits with their history only if the user has none (the SQL function checks it under a
