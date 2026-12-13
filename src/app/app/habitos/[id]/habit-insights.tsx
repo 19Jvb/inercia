@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { focusRing } from "@/app/ui";
 import { type Day, longDay, monthName, WEEKDAY_LETTERS } from "@/lib/dates";
 import { bestRunText, consistency, habitFacts, monthlySummary, percent, WEEKDAY_NAMES, weekdaySummary } from "@/lib/habit-facts";
@@ -6,8 +7,8 @@ import { habitColor } from "@/lib/habits";
 // Below the calendar: the habit's figures («Ficha») and its consistency («Constancia»). Rendered on the server from
 // the stored days; marking a day revalidates the page and brings them up to date.
 
-const sectionClass = "flex flex-col gap-4 rounded-sm border border-tinta/15 bg-white p-4 sm:p-6";
-const headingClass = "font-display text-2xl font-bold text-tinta";
+export const sectionClass = "flex flex-col gap-4 rounded-sm border border-tinta/15 bg-white p-4 sm:p-6";
+export const headingClass = "font-display text-2xl font-bold text-tinta";
 const MONTH_INITIALS = "EFMAMJJASOND";
 
 type Props = { days: Day[]; created: Day; today: Day; target: number; color: string };
@@ -98,17 +99,7 @@ function Chart({ title, summary, color, header, bars }: { title: string; summary
           ))}
         </div>
       </div>
-      <details className="group">
-        <summary
-          className={`inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center gap-2 rounded-[3px] border border-tinta/40 bg-white px-4 text-sm font-semibold text-tinta hover:bg-tiza [&::-webkit-details-marker]:hidden ${focusRing}`}
-        >
-          Ver datos
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </summary>
-        {/* Closed, the table is not painted, but Chrome still lays it out: invisible keeps it out of any check of what is
-            on screen (contrast, hit testing) until it opens. */}
+      <DataDetails>
         <table className="invisible mt-2 w-full text-sm group-open:visible">
           <thead>
             <tr className="border-b border-tinta/15 text-left">
@@ -131,7 +122,26 @@ function Chart({ title, summary, color, header, bars }: { title: string; summary
             ))}
           </tbody>
         </table>
-      </details>
+      </DataDetails>
     </div>
+  );
+}
+
+// «Ver datos» under a chart: a native <details> with the chart's table. Closed, the table is not painted, but Chrome
+// still lays it out: the table carries `invisible group-open:visible` to keep it out of any check of what is on screen
+// (contrast, hit testing) until it opens.
+export function DataDetails({ children }: { children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary
+        className={`inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center gap-2 rounded-[3px] border border-tinta/40 bg-white px-4 text-sm font-semibold text-tinta hover:bg-tiza [&::-webkit-details-marker]:hidden ${focusRing}`}
+      >
+        Ver datos
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      {children}
+    </details>
   );
 }

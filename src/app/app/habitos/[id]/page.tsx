@@ -8,9 +8,11 @@ import { fetchAll, PAGE_SIZE } from "@/lib/fetch-all";
 import { HabitRef, HABITS_HEADING_ID } from "@/lib/habits";
 import { createClient } from "@/lib/supabase/server";
 import { userTimeZone, userToday } from "@/lib/user-today";
+import type { WorkoutSet } from "@/lib/workout";
 import { HabitListNotice } from "../../habit-forms";
 import { HabitGone, HabitHistory } from "./habit-history";
 import { HabitInsights } from "./habit-insights";
+import { WorkoutSets } from "./workout-sets";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -41,6 +43,17 @@ async function loadDays(id: string) {
   return rows?.map((row) => row.day) ?? null;
 }
 
+// Every set of the habit (the records cover its whole history), in the order they were logged. Paged by id; the sets of
+// one insert share their created_at and are identical, so their order among themselves does not matter.
+async function loadSets(habitId: string): Promise<WorkoutSet[] | null> {
+  const supabase = await createClient();
+  const rows = await fetchAll<WorkoutSet & { created_at: string }>((after) => {
+    const query = supabase.from("workout_sets").select("id, day, exercise, reps, kg, created_at", { count: "exact" }).eq("habit_id", habitId);
+    return (after ? query.gt("id", after.id) : query).order("id").limit(PAGE_SIZE);
+  });
+  return rows?.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).map(({ id, day, exercise, reps, kg }) => ({ id, day, exercise, reps, kg })) ?? null;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { habit } = await loadHabit((await params).id);
   return { title: habit ? `Historial de ${habit.name}` : "Historial" };
@@ -50,7 +63,7 @@ export default async function HistoryPage({ params, searchParams }: Props) {
   const { id } = await params;
   const { mes } = await searchParams;
   const [{ habit, failed }, today, timeZone] = await Promise.all([loadHabit(id), userToday(), userTimeZone()]);
-  const days = habit ? await loadDays(habit.id) : null;
+  const [days, sets] = habit ? await Promise.all([loadDays(habit.id), loadSets(habit.id)]) : [null, null];
   const month = shownMonth(typeof mes === "string" ? mes : undefined, today);
 
   return (
@@ -78,6 +91,13 @@ export default async function HistoryPage({ params, searchParams }: Props) {
           >
             <MonthNav id={habit.id} month={month} today={today} />
           </HabitHistory>
+          {sets ? (
+            <WorkoutSets habitId={habit.id} sets={sets} today={today} color={habit.color} />
+          ) : (
+            <p role="alert" className="font-medium text-aviso">
+              No se pudieron cargar las series. Recarga la página para intentarlo de nuevo.
+            </p>
+          )}
           <HabitInsights
             days={days}
             created={dayIn(habit.created_at, timeZone)}

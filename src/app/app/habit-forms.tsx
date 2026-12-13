@@ -48,7 +48,7 @@ function focusHeading() {
 
 // Outlined, so that the aviso of the error does not fill a button with the Granate of a habit.
 const dangerButton = `${buttonBase} text-sm border border-aviso bg-white text-aviso hover:bg-aviso hover:text-white`;
-const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-[3px] border border-tinta/40 bg-white text-tinta hover:bg-tiza ${pressable} ${focusRing}`;
+export const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-[3px] border border-tinta/40 bg-white text-tinta hover:bg-tiza ${pressable} ${focusRing}`;
 
 export type Habit = { id: string; name: string; color: string; description: string | null; weekly_target: number };
 type WeekDay = { day: string; label: string; initial: string; date: number };
@@ -99,7 +99,7 @@ const PencilIcon = () => (
   </Icon>
 );
 
-const TrashIcon = () => (
+export const TrashIcon = () => (
   <Icon>
     <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
   </Icon>

@@ -19,6 +19,7 @@ import {
 } from "@/lib/habits";
 import { createClient } from "@/lib/supabase/server";
 import { userTimeZone, userToday } from "@/lib/user-today";
+import { NewSets, SetRef, setsErrorMessage } from "@/lib/workout";
 
 type SignOutState = { error: string } | null;
 type LinkCodeResult = { ok: true; code: string } | { ok: false; error: string };
@@ -144,6 +145,47 @@ export async function setCheckIn(input: unknown): Promise<ActionResult> {
   if (error && !(done && error.code === "23505")) return { ok: false, error: GENERIC_ERROR };
 
   revalidatePath("/app");
+  revalidatePath(`/app/habitos/${habitId}`);
+  return { ok: true };
+}
+
+// Logs `sets` identical sets on the user's today, in one insert: with the 100-a-day limit it is all or nothing.
+// Logging sets never marks the day.
+export async function addSets(input: unknown): Promise<ActionResult> {
+  const parsed = NewSets.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const { habitId, exercise, sets, reps, kg } = parsed.data;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return SESSION_EXPIRED;
+
+  const day = await userToday();
+  const rows = Array.from({ length: sets }, () => ({ habit_id: habitId, day, exercise, reps, kg }));
+  const { error } = await supabase.from("workout_sets").insert(rows);
+  if (error) return { ok: false, error: setsErrorMessage(error) };
+
+  revalidatePath(`/app/habitos/${habitId}`);
+  return { ok: true };
+}
+
+// One set of today, by id. Already gone (a stale screen) is what the user asked for.
+export async function deleteSet(input: unknown): Promise<ActionResult> {
+  const parsed = SetRef.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const { habitId, id } = parsed.data;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return SESSION_EXPIRED;
+
+  const { error } = await supabase.from("workout_sets").delete().eq("id", id).eq("habit_id", habitId).eq("day", await userToday());
+  if (error) return { ok: false, error: GENERIC_ERROR };
+
   revalidatePath(`/app/habitos/${habitId}`);
   return { ok: true };
 }
