@@ -27,6 +27,7 @@ import { EVERY_DAY, habitStats } from "@/lib/streak";
 import {
   type WorkoutSet,
   exerciseKey,
+  groupRuns,
   groupText,
   lastTimeText,
   newRecord,
@@ -106,6 +107,7 @@ const EMPTY_LIST = "Aún no tienes hábitos. Crea el primero en la app o carga l
 const ASK_NAME = "Escribe el nombre del hábito nuevo.";
 const NO_PENDING_COLOR = "No hay ningún hábito por crear. Envía /nuevo.";
 const ASK_SETS = "Escribe cada serie en una línea: ejercicio, series x repeticiones y kg. Ejemplo: press banca 4x8 60";
+const SETS_TIMED_OUT = "Se acabó el tiempo para apuntar series. Pulsa «🏋️ Series» en el hábito para seguir.";
 const DESCRIPTION_TOO_LONG_TEXT = `${DESCRIPTION_TOO_LONG}.`;
 // The palette's buttons, in the web's order.
 const COLOR_EMOJI = { red: "🔴", orange: "🟠", amber: "🟡", green: "🟢", blue: "🔵", violet: "🟣" } satisfies Record<
@@ -280,20 +282,27 @@ async function describe(text: string, habitId: string, chatId: number, rpc: BotR
 // today, «La última vez» and the record it beats, if any (the web's functions).
 async function logSets(text: string, habitId: string, chatId: number, rpc: BotRpc): Promise<View> {
   const notes: string[] = [];
-  // Sets logged per exercise (by key), in the order of the message.
-  const logged = new Map<string, { name: string; count: number }>();
+  // Sets logged by this message per exercise (by key), in the order of the message. Their id and day are not known
+  // here: they only feed the summary when the logging expires halfway.
+  const logged = new Map<string, { name: string; sets: WorkoutSet[] }>();
   let lastKey: string | null = null;
   for (const line of text.split("\n").map((l) => l.trim()).filter(Boolean)) {
     const entry = parseSetLine(line);
     const result = entry ? await rpc.addSets(chatId, entry.exercise, entry.sets, entry.reps, entry.kg) : "invalid";
     if (entry && result === "ok") {
       const key = exerciseKey(entry.exercise);
-      logged.set(key, { name: entry.exercise, count: (logged.get(key)?.count ?? 0) + entry.sets });
+      const { exercise, reps, kg } = entry;
+      const sets = [...(logged.get(key)?.sets ?? []), ...Array.from({ length: entry.sets }, () => ({ id: "", day: "", exercise, reps, kg }))];
+      logged.set(key, { name: exercise, sets });
       lastKey = key;
     } else if (result === "invalid") {
       notes.push(`No he entendido «${line}». Escribe, por ejemplo: press banca 4x8 60`);
     } else if (result === "limit") {
       notes.push(SET_LIMIT);
+    } else if (result === "no_pending" && logged.size > 0) {
+      // Expired halfway: telegram_exercise_log no longer has a pending habit, so the summary is this message's sets.
+      const done = [...logged.values()].map(({ name, sets }) => `${name} hoy: ${groupRuns(sets).map(groupText).join(", ")}`);
+      return { text: [...notes, ...done, SETS_TIMED_OUT].join("\n\n") };
     } else {
       return { text: result === "no_pending" ? HELP : statusText(result) };
     }
@@ -301,7 +310,8 @@ async function logSets(text: string, habitId: string, chatId: number, rpc: BotRp
 
   const blocks: string[] = [];
   let undoId: string | null = null;
-  for (const [key, { name, count }] of logged) {
+  for (const [key, { name, sets }] of logged) {
+    const count = sets.length;
     const log = await rpc.exerciseLog(chatId, name);
     const today = todaysExercises(log, log[0]?.today ?? "")[0];
     if (!today) continue;
@@ -412,8 +422,10 @@ async function onCallback(data: Callback, chatId: number, rpc: BotRpc): Promise<
     case "o":
     case "m":
     case "x": {
-      // «✅ Terminar»: ends the logging, then the habit's menu.
-      if (data[0] === "f") await rpc.cancel(chatId);
+      // «✅ Terminar»: ends the logging of this habit only (a later /nuevo or rename stays pending), then its menu.
+      if (data[0] === "f" && (await rpc.pendingAction(chatId)) === "sets" && (await rpc.pendingHabit(chatId)) === data[1]) {
+        await rpc.cancel(chatId);
+      }
       const rows = await rpc.habits(chatId);
       const row = rows.find((r) => r.habit_id === data[1]);
       if (!row) return { answer: rows.length > 0 || (await isLinked(rpc, chatId)) ? HABIT_GONE : LINK_FIRST };

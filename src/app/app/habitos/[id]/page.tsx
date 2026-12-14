@@ -72,7 +72,9 @@ export default async function HistoryPage({ params, searchParams }: Props) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-3 py-8 sm:px-4">
       <Link href="/app" className={`${secondaryButton} self-start`}>
-        <span aria-hidden="true">←</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M19 12H5m7 7-7-7 7-7" />
+        </svg>
         Volver a tus hábitos
       </Link>
       {habit && days ? (

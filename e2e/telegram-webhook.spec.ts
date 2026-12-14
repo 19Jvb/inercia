@@ -241,6 +241,14 @@ test.beforeEach(async ({ api }) => {
   await unlinkAll(api);
 });
 
+// T46 (S-1 de T43-r3): telegram_cancel en cada chat al que habló el bot, para no dejar filas pendientes vivas.
+test.afterEach(async () => {
+  for (const chat of new Set(calls.map((c) => Number(c.body.chat_id)).filter(Number.isSafeInteger))) {
+    const { error } = await apiClient().rpc("telegram_cancel", { p_secret: env("TELEGRAM_WEBHOOK_SECRET"), p_chat_id: chat });
+    if (error) throw new Error(`telegram_cancel falló: ${error.code} ${error.message}`);
+  }
+});
+
 test.afterEach(async ({ api }) => {
   telegramDown = false;
   await unlinkAll(api);

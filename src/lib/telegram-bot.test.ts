@@ -1250,6 +1250,36 @@ describe("T43: «🏋️ Series» (a:, el texto, u: y f:)", () => {
     else expect(String(body.text)).toMatch(/^Esto es lo que puedo hacer:/);
   });
 
+  // telegram_add_sets answers 'ok' to the first `ok` calls (logging them in the double) and then 'no_pending'.
+  const expiresAfter = (ok: number, before: Omit<LogRow, "id" | "today">[] = []) => {
+    const state = gym(before);
+    let calls = 0;
+    const addSets = vi.fn(async (chat: number, exercise: string, count: number, reps: number, kg: number) =>
+      ++calls > ok ? "no_pending" : state.addSets(chat, exercise, count, reps, kg),
+    );
+    return { ...state, addSets };
+  };
+  const TIMED_OUT = "Se acabó el tiempo para apuntar series. Pulsa «🏋️ Series» en el hábito para seguir.";
+
+  it("T46a: caduca a mitad del mensaje → lo apuntado («<Ejercicio> hoy: …») y el aviso de que se acabó el tiempo, sin botones", async () => {
+    const before = [{ day: "2026-11-20", exercise: "Remo", reps: 10, kg: 40 }];
+    const { body, deps } = await reply(
+      "Remo 2x10 40\nhola\nPress banca 3x8 60\nremo 1x10 45\nSentadilla 2x5 100\nPeso muerto 1x5 120",
+      expiresAfter(3, before),
+    );
+    expect(deps.rpc.addSets).toHaveBeenCalledTimes(4);
+    expect(deps.rpc.exerciseLog).not.toHaveBeenCalled();
+    expect(body).toEqual({
+      chat_id: CHAT,
+      text: [notUnderstood("hola"), "remo hoy: 2 × 10 · 40 kg, 1 × 10 · 45 kg", "Press banca hoy: 3 × 8 · 60 kg", TIMED_OUT].join("\n\n"),
+    });
+  });
+
+  it("T46a: caduca en la primera línea (no se apuntó nada) → la ayuda, como antes", async () => {
+    const { body } = await reply("Press banca 3x8 60\nRemo 1x8 40", expiresAfter(0));
+    expect(String(body.text)).toMatch(/^Esto es lo que puedo hacer:/);
+  });
+
   it("el hábito se borró antes (pendingHabit null) → cancela lo pendiente y «Ese hábito ya no existe.», sin apuntar", async () => {
     const { body, deps } = await reply("Press banca 3x8 60", gym([], { pendingHabit: async () => null }));
     expect(body).toEqual({ chat_id: CHAT, text: GONE });
@@ -1274,10 +1304,38 @@ describe("T43: «🏋️ Series» (a:, el texto, u: y f:)", () => {
     expect(edit).toBeUndefined();
   });
 
-  it("f:<id> → telegram_cancel y edita al menú del hábito", async () => {
-    const { edit, rpcOrder } = await press(`f:${ID_A}`, { habits: both });
-    expect(rpcOrder()).toEqual(["cancel", "habits"]);
+  it("f:<id> con las series de ese hábito pendientes → telegram_cancel y edita al menú del hábito", async () => {
+    const { edit, rpcOrder } = await press(`f:${ID_A}`, {
+      habits: both,
+      pendingAction: async () => "sets",
+      pendingHabit: async () => ID_A,
+    });
+    expect(rpcOrder()).toEqual(["pendingAction", "pendingHabit", "cancel", "habits"]);
     expect(edit).toEqual({ chat_id: CHAT, message_id: 42, ...AGUA_MENU });
+  });
+
+  it.each([
+    ["nada", null, null],
+    ["un /nuevo", "create", null],
+    ["un «✏️ Renombrar» del mismo hábito", "rename", ID_A],
+    ["una descripción del mismo hábito", "describe", ID_A],
+    ["las series de otro hábito", "sets", ID_B],
+    ["series de un hábito que ya no está", "sets", null],
+  ])("T46a: f:<id> con %s pendiente → no lo cancela y edita al menú del hábito", async (_, action, habitId) => {
+    const { edit, deps } = await press(`f:${ID_A}`, {
+      habits: both,
+      pendingAction: async () => action,
+      pendingHabit: async () => habitId,
+    });
+    expect(deps.rpc.cancel).not.toHaveBeenCalled();
+    expect(edit).toEqual({ chat_id: CHAT, message_id: 42, ...AGUA_MENU });
+  });
+
+  it("T46a: f:<id> de un hábito que ya no existe con un /nuevo pendiente → «Ese hábito ya no existe.», sin cancelar", async () => {
+    const { answer, edit, deps } = await press(`f:${ID_A}`, { habits: async () => [LEER], pendingAction: async () => "create" });
+    expect(answer).toEqual({ callback_query_id: "cb-1", text: GONE });
+    expect(edit).toBeUndefined();
+    expect(deps.rpc.cancel).not.toHaveBeenCalled();
   });
 
   it.each([

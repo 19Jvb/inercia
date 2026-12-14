@@ -1,6 +1,6 @@
 # Inercia
 
-**Lo difícil es empezar. Después, todo empuja.** Inercia es un tracker de hábitos diarios con un bot de Telegram y una portada con un velódromo en 3D. Lo ha hecho un equipo de tres agentes de Claude Code:
+**Lo difícil es empezar. Después, todo empuja.** Inercia es un tracker de hábitos (diarios o con objetivo semanal, y con series de entrenamiento) con un bot de Telegram y una portada con un velódromo en 3D. Lo ha hecho un equipo de tres agentes de Claude Code:
 - un **Orquestador** que reparte el trabajo;
 - **Develop**, que programa;
 - **Testing**, que revisa contra unas directrices y devuelve los fallos hasta que todo pasa.
@@ -31,15 +31,25 @@ La cuenta demo es compartida y lleva datos de ejemplo. Su email y su contraseña
 
 - **Portada en 6 escenas con scroll** sobre un velódromo en 3D (three.js): una esfera rueda por una pista de lamas que se encienden con los días, frena en un hueco («fallar frena, no borra») y un marcador cuenta las vueltas. Sin WebGL, sin JavaScript o con «movimiento reducido» se ve una ilustración estática con la misma geometría.
 - **Registro e inicio de sesión** con email y contraseña. Al registrarte entras directamente, sin email de confirmación.
-- **Hábitos:** se crean con un nombre y un color, se pueden renombrar y se borran tras confirmar. Hay un máximo de 50 por cuenta.
+- **Hábitos:** se crean con un nombre, un color, una **descripción** opcional y un **objetivo semanal** (de 1 a 7 días; 7 = diario). Se editan desde su historial y se borran tras confirmar. Hay un máximo de 50 por cuenta.
 - **Marcar los días:**
   - **La tarjeta** muestra los 7 últimos días. Los días son lamas de madera; los seguidos se funden en un **tramo de impulso** del color del hábito, «hoy» lleva la línea roja de esprínter y la app avisa cuando está pendiente («Marca hoy para llegar a 6 días»).
   - **El historial de cada hábito** es un calendario mensual navegable, donde se puede marcar o desmarcar **cualquier día desde el 1 de enero de 2000 hasta hoy**.
-- **Estadísticas:** la racha actual, la mejor racha de todo el historial, el porcentaje de los últimos 30 días y un mapa de 12 semanas.
+- **Estadísticas:** la racha actual, la mejor racha de todo el historial, el porcentaje de los últimos 30 días y un mapa de 12 semanas. Con objetivo semanal la racha cuenta **semanas cumplidas**, los días de descanso no son fallos y aparece «Semana cumplida». El historial añade una **ficha** (desde cuándo, días cumplidos, mejor racha con fechas) y la **constancia** por meses y por día de la semana, cada gráfica con su resumen en texto y una tabla en «Ver datos».
+- **Series de entrenamiento** (en cualquier hábito, pensado para el gimnasio): apuntar ejercicio, series, repeticiones y kg de hoy; «Repetir la última»; «La última vez»; la **progresión** de 12 meses por ejercicio y sus **récords** (peso máximo, 1RM estimado, mejor volumen, más repeticiones) con aviso de «Nuevo récord». Si un peso supera 1,5 veces tu máximo, la app pregunta antes de guardarlo. Apuntar series no marca el día: son independientes.
 - **El «hoy» de cada usuario** se calcula en su zona horaria, no en la UTC del servidor.
 - **«Cargar datos de ejemplo»** rellena cualquier cuenta vacía con 3 hábitos y unos 60 días de historial.
 - **Se puede instalar** en el móvil o en el escritorio (es una PWA: manifest e iconos). No usa service worker, a propósito, para no guardar datos privados sin conexión.
-- **Bot de Telegram:** todo lo de la web también desde el chat: ver los hábitos con sus estadísticas, marcar cualquier día en un calendario, crear, renombrar, borrar y cargar los datos de ejemplo. Se explica en el apartado siguiente.
+- **Bot de Telegram:** todo lo de la web también desde el chat: ver los hábitos con sus estadísticas, marcar cualquier día en un calendario, crear, renombrar, borrar, editar la descripción y el objetivo, **apuntar series** y cargar los datos de ejemplo. Se explica en el apartado siguiente.
+
+<p>
+  <img src="docs/capturas/historial-gimnasio-movil.png" alt="Historial del hábito Gimnasio en el móvil: descripción, Editar, el atajo Apuntar series, la racha en semanas, Esta semana 0/4 y el calendario" width="30%">
+  <img src="docs/capturas/series.png" alt="Series de hoy: el formulario con el ejercicio precargado, las series agrupadas por ejercicio con su botón de borrar y La última vez" width="66%">
+</p>
+<p>
+  <img src="docs/capturas/progresion.png" alt="Progresión de Press militar: de 25 kg a 32,5 kg en 13 sesiones, con el selector Ejercicio de la gráfica y Ver datos" width="49%">
+  <img src="docs/capturas/records.png" alt="Récords de Press militar en pizarras de tinta: peso máximo, 1RM estimado, mejor volumen y más repeticiones, con sus fechas" width="49%">
+</p>
 
 ## Integración: bot de Telegram
 
@@ -49,7 +59,8 @@ Es una integración real con otro sistema, con las mismas piezas que pide una AP
 2. En Telegram, **Iniciar** vincula la cuenta, y el bot confirma en el chat que se ha vinculado.
 3. Desde ahí, **todo lo de la web**:
    - **`/hoy`**: los hábitos de hoy con un botón ⬜/✅ por hábito. Al pulsar uno, el día queda marcado o desmarcado y el mensaje se actualiza en el sitio.
-   - **`/habitos`**: cada hábito con su racha actual, su mejor racha y el porcentaje de 30 días. Cada uno abre su menú: «📅 Historial», «✏️ Renombrar», «🗑️ Borrar» (con confirmación) y «⬅️ Volver».
+   - **`/habitos`**: cada hábito con su racha actual, su mejor racha y el porcentaje de 30 días. Con objetivo semanal, la racha en semanas y «Esta semana: N/M». Cada uno abre su menú (con su descripción): «📅 Historial», «🏋️ Series», «📝 Descripción», «🎯 Objetivo», «✏️ Renombrar», «🗑️ Borrar» (con confirmación) y «⬅️ Volver».
+   - **«🏋️ Series»**: cada serie en una línea, como `press banca 4x8 60` (también `8 60`, `62,5`, `60 kg`); el bot responde con las series de hoy, «La última vez» y el récord si lo bate, con «↩️ Deshacer la última» y «✅ Terminar».
    - **«📅 Historial»**: un calendario mensual en botones, navegable desde enero de 2000 hasta hoy, donde cada día hasta hoy se marca o se desmarca de un toque («✅18»).
    - **`/nuevo <nombre>`**: crea un hábito y ofrece la paleta (🔴 🟠 🟡 🟢 🔵 🟣) para elegir el color. Con `/nuevo` a secas, el bot pide el nombre.
    - **«✏️ Renombrar»**: el bot pide el nombre nuevo y lo toma del siguiente mensaje.
@@ -61,11 +72,11 @@ Es una integración real con otro sistema, con las mismas piezas que pide una AP
 **Cómo está hecho, sin la `service_role`:**
 - **El webhook** (`POST /api/telegram/webhook`) compara en tiempo constante la cabecera `X-Telegram-Bot-Api-Secret-Token`. Si no coincide, responde 401 sin procesar nada. Si falta el secreto, responde 503.
 - **Con el secreto correcto** contesta siempre 200, para que Telegram no reintente en bucle.
-- **Para actuar** solo puede llamar a 15 funciones SQL `security definer`, pequeñas y concretas, que exigen un secreto guardado en un esquema `private` que la API no expone.
+- **Para actuar** solo puede llamar a 23 funciones SQL `security definer`, pequeñas y concretas, que exigen un secreto guardado en un esquema `private` que la API no expone.
 - **La app no puede leer el `chat_id`**: se le da permiso por columnas y esa no está entre ellas.
 - **Solo funciona en chats privados** y los mensajes van en texto plano, así que el nombre de un hábito nunca se interpreta como formato.
-- **El texto libre** (el nombre de un hábito) se encamina con un estado por chat que caduca a los 10 minutos, y cualquier comando lo cancela.
-- **La lógica del bot** está en una función pura (`handleUpdate`) con 205 tests unitarios. Hay además 65 E2E contra un simulador de la API de Telegram, que comprueban también que las respuestas no llevan el token ni el secreto. En la revisión (T19-r1) se comprobó además que no aparecen en los logs del servidor.
+- **El texto libre** (el nombre de un hábito, una descripción o unas series) se encamina con un estado por chat que caduca a los 10 minutos, y cualquier comando lo cancela.
+- **La lógica del bot** está en una función pura (`handleUpdate`) con 277 tests unitarios. Hay además 102 E2E contra un simulador de la API de Telegram, que comprueban también que las respuestas no llevan el token ni el secreto. En la revisión (T19-r1) se comprobó además que no aparecen en los logs del servidor.
 
 **Cada cuenta se vincula con un solo chat.** La demo es compartida: si la vinculas, la última persona que la vincule se queda con ella. Para probar el bot sin que nadie interfiera, crea tu propia cuenta en `/registro`; se tarda 30 segundos.
 
@@ -108,7 +119,7 @@ flowchart LR
 
 ### Lo que encontró el ciclo (de [`docs/revisiones/`](docs/revisiones/README.md))
 
-Las tareas de T00 a T38 dejaron 59 informes de revisión, con varias rondas de rechazo reales. Algunos ejemplos:
+Las tareas de T00 a T45 dejaron 73 informes de revisión, con varias rondas de rechazo reales. Algunos ejemplos:
 
 - **T04:**
   - A la regex del matcher del proxy le faltaba un escape, y rutas como `/app/medico` no renovaban la sesión.
@@ -122,6 +133,9 @@ Las tareas de T00 a T38 dejaron 59 informes de revisión, con varias rondas de r
 - **T27:** en el calendario del bot, los días marcados eran solo «✅», sin número. No se sabía qué día se desmarcaba, y un lector de pantalla habría leído «marca de verificación» siete veces seguidas. Testing lo rechazó y ahora se ve «✅18».
 - **T33:** con «hoy» marcado, la línea roja de esprínter tenía un contraste de 1,0 a 1,4 sobre el relleno del hábito (en naranja y ámbar desaparecía). Testing lo midió en capturas de los 6 colores; ahora va debajo de la lama, a 5:1.
 - **T34:** el frenazo de la esfera quedaba fuera de cuadro en tablets y portátiles de proporción media. Testing reconoció que ya estaba en su ronda anterior y no lo había visto; el arreglo vino con un test que barre 40 proporciones de pantalla.
+- **T40:** la migración de las series se rechazó antes de aplicarla: un peso que no cabía en `numeric(6,2)` lanzaba un error crudo en vez de «no válido», y el bot habría enseñado el mensaje genérico ante una errata como `10000`.
+- **T43:** Develop se negó a seguir: con las funciones aplicadas, el bot no podía saber de qué hábito era lo que el usuario escribía. Era un fallo del diseño del Orquestador; se resolvió con una función nueva de solo lectura, revisada antes del `db push`.
+- **T44:** una crítica de *impeccable* con dos subagentes independientes encontró que un plan de 4 días por semana cumplido al 100 % salía como «54 %» y con los descansos pintados como fallos. El alcance de los arreglos lo decidió un consejo de cinco asesores.
 
 ## Stack
 
@@ -152,11 +166,12 @@ Next.js 16 (App Router, Server Components, Server Actions, `cacheComponents`) ·
 
 ## Calidad y verificación
 
-- **430 tests unitarios** (Vitest) de la lógica pura:
+- **655 tests unitarios** (Vitest) de la lógica pura:
   - fechas, zonas horarias, rachas, cambios de horario y años bisiestos;
   - el calendario mensual, los esquemas y la paginación;
-  - el bot de Telegram y la geometría del velódromo (encuadre en 40 proporciones de pantalla).
-- **403 tests E2E** (Playwright + axe):
+  - el bot de Telegram y la geometría del velódromo (encuadre en 40 proporciones de pantalla);
+  - las rachas semanales, la constancia, los récords (Epley, volumen) y el parser de series del bot, con fronteras de fecha fija.
+- **534 tests E2E** (Playwright + axe):
   - autenticación, RLS, hábitos, días e historial;
   - estadísticas, datos de ejemplo y landing;
   - accesibilidad (WCAG), móvil a 375 px y movimiento reducido;
@@ -164,11 +179,11 @@ Next.js 16 (App Router, Server Components, Server Actions, `cacheComponents`) ·
   - la integración con Telegram;
   - la portada: escenas, carga diferida del 3D, respaldo sin WebGL, marcador, contraste de cada texto e identidad visual.
 
-  **Contra producción se ejecutan 338.** Los otros 65 son los del webhook del bot, que necesitan el simulador local de Telegram.
+  **Contra producción se ejecutan 432.** Los otros 102 son los del webhook del bot, que necesitan el simulador local de Telegram.
 - **`npm run check`** (lint con 0 warnings, tipos, tests y build) es la puerta de Testing y del [CI](.github/workflows/ci.yml).
 - **[Keep-alive](.github/workflows/keepalive.yml)** cada 3 días: inicia sesión, lee los hábitos y la cierra, para que el proyecto gratuito de Supabase no se pause mientras se evalúa.
 - **Diseño:** críticas y revisión final con las skills *impeccable* (subagentes independientes y su detector, sin hallazgos) y *emil-design-eng*; cada conclusión es una tarea de [`tasks/todo.md`](tasks/todo.md) que cita su origen.
-- **Lighthouse en la portada:** accesibilidad 100 en escritorio y móvil; rendimiento 100 en escritorio y alrededor de 90 en móvil (el 3D se descarga en segundo plano cuando la página se ha pintado y se monta al primer scroll o a los 2,5 s).
+- **Lighthouse móvil** (medido en local con un build de producción, 9 pasadas por página, [T45](docs/revisiones/T45-r1.md)): accesibilidad, buenas prácticas y SEO **100** en la portada, `/login`, `/registro`, `/app` y el historial; rendimiento entre 94 y 97. El límite es el tiempo hasta pintar el texto, que cuenta todos los bytes pedidos antes; el 3D no entra (se descarga cuando la página se ha pintado y se monta al primer scroll o a los 2,5 s).
 
 ## Ejecutarlo en local
 
@@ -220,8 +235,8 @@ Los E2E de Telegram (`e2e/telegram.spec.ts`, `e2e/telegram-webhook.spec.ts` y `e
   - El servidor rechaza los días futuros (en la zona horaria del usuario) y los anteriores al 2000. La RLS rechaza los anteriores al 2000 y los posteriores a mañana en UTC (ese margen cubre las zonas hasta UTC+14).
 - **Registro sin confirmar el email:** el SMTP gratuito de Supabase apenas permite envíos. Por eso el registro dice si un email ya existe y deja registrar un email ajeno.
 - **Los formularios de acceso necesitan JavaScript.** El envoltorio que evita la pantalla de error en inglés ante un 500 impide la mejora progresiva.
-- **`db advisors` da 18 avisos, todos intencionados y revisados:**
-  - las 15 funciones del bot ejecutables por `anon`: es el diseño sin `service_role`, y cada una exige el secreto (probado en todas por la API);
+- **`db advisors` da 26 avisos, todos intencionados y revisados (sin ningún error):**
+  - las 23 funciones del bot ejecutables por `anon`: es el diseño sin `service_role`, y cada una exige el secreto (probado en todas por la API);
   - `create_telegram_link_code` y `load_sample_data` ejecutables por `authenticated`;
   - `auth_leaked_password_protection`: la comprobación con HaveIBeenPwned solo está disponible [a partir del plan Pro](https://supabase.com/docs/guides/auth/password-security).
 - **Riesgos aceptados en la auditoría** (detalle en [T24](tasks/T24-auditoria.md)):

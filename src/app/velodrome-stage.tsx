@@ -164,7 +164,7 @@ function Scoreboard({ progress }: { progress: () => number }) {
       <span data-marcador className="min-w-[2ch] text-right font-display text-4xl leading-none font-bold tabular-nums sm:text-7xl">
         {laps}
       </span>{" "}
-      <span className="text-[11px] font-semibold tracking-wide sm:text-xs">{laps === 1 ? "vuelta" : "vueltas"}</span>
+      <span className="text-xs font-semibold tracking-wide">{laps === 1 ? "vuelta" : "vueltas"}</span>
     </div>
   );
 }
