@@ -3,7 +3,7 @@
 import { type RefCallback, useActionState, useCallback, useId, useRef } from "react";
 import { Spinner } from "@/app/spinner";
 import { primaryButton, secondaryButton } from "@/app/ui";
-import { GENERIC_ERROR } from "@/lib/auth";
+import { GENERIC_ERROR } from "@/lib/errors";
 import { telegramStartLink } from "@/lib/telegram";
 import { withFallback } from "@/lib/with-fallback";
 import { checkTelegramLink, createTelegramLinkCode, unlinkTelegram } from "./actions";

@@ -66,17 +66,41 @@ export function weekStart(day: Day): Day {
   return addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
 }
 
-// Marked days per week, keyed by its Monday.
-function weekCounts(days: Day[]): Map<Day, number> {
+// Marked days per week up to today, keyed by its Monday. A day after today (the database accepts «tomorrow» for UTC+14)
+// does not count yet.
+function weekCounts(days: Day[], today: Day): Map<Day, number> {
   const counts = new Map<Day, number>();
-  for (const day of new Set(days)) counts.set(weekStart(day), (counts.get(weekStart(day)) ?? 0) + 1);
+  for (const day of new Set(days)) if (day <= today) counts.set(weekStart(day), (counts.get(weekStart(day)) ?? 0) + 1);
   return counts;
 }
+
+// The weekly target's rule, the one every screen uses (the streak, «Semanas cumplidas», the card and the board), so
+// their figures agree: weeks run Monday to Sunday and a week is done with `target` marked days up to today. `met` of
+// `total` are the weeks from the one of `since` to last week, plus this one once it is done: like an unmarked today, a
+// week still under way is not missed yet.
+export function weeklyGoal(days: Day[], since: Day, today: Day, target: number) {
+  const counts = weekCounts(days, today);
+  const now = weekStart(today);
+  const thisWeek = counts.get(now) ?? 0;
+  const done = thisWeek >= target;
+  let met = done ? 1 : 0;
+  let total = met;
+  for (let monday = weekStart(since); monday < now; monday = addDays(monday, 7)) {
+    total++;
+    if ((counts.get(monday) ?? 0) >= target) met++;
+  }
+  return { met, total, thisWeek, done };
+}
+
+// The expected days of the same rule: `counted` days expect target × counted / 7 marked ones. The % of those that were
+// marked, up to 100 (with 7, the share of marked days). In integers, so a half rounds the same on every screen.
+export const goalRate = (done: number, counted: number, target: number) =>
+  Math.min(100, Math.round((done * 700) / (target * counted)));
 
 // With a target of M days a week, a week is done with M marked days. The current streak counts the done weeks up to
 // last week, plus this one once it is done: like an unmarked today, a week still under way does not break it.
 export function weeklyStreak(days: Day[], today: Day, target: number) {
-  const counts = weekCounts(days);
+  const counts = weekCounts(days, today);
   const done = (monday: Day) => (counts.get(monday) ?? 0) >= target;
   const now = weekStart(today);
   let current = done(now) ? 1 : 0;
@@ -104,7 +128,7 @@ export function longestDailyRun(days: Iterable<Day>): Run | null {
 
 // The best run of done weeks: from the Monday of its first week to the Sunday of its last, or today if it is this one.
 export function longestWeeklyRun(days: Day[], today: Day, target: number): Run | null {
-  const doneWeeks = [...weekCounts(days)].filter(([, count]) => count >= target).map(([monday]) => monday).sort();
+  const doneWeeks = [...weekCounts(days, today)].filter(([, count]) => count >= target).map(([monday]) => monday).sort();
   const run = longestRun(doneWeeks, (monday) => addDays(monday, 7));
   if (!run) return null;
   const sunday = addDays(run.to, 6);

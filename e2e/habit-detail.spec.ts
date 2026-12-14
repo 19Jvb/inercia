@@ -722,7 +722,9 @@ test.describe("el historial con descripción, objetivo, ficha y constancia (crit
     expect(ficha).toMatch(/Mejor racha\s*3 semanas\s*·/);
   });
 
-  test("«Constancia»: «Por meses» (12 meses hasta el actual, % desde «Desde» y hasta hoy) y «Por día de la semana» (L-D), cada una role=img con su resumen y «Ver datos» con la tabla («Mes»/«%», «Día»/«%»)", async ({ page, api }) => {
+  // T44 (cambio de criterio, criterio 8): «Por meses» ya no tabula 12 meses con «—» antes de «Desde», sino solo los meses
+  // desde el de «Desde» (como mucho 12), todos con dato.
+  test("«Constancia»: «Por meses» (los meses desde el de «Desde» hasta el actual, % desde «Desde» y hasta hoy) y «Por día de la semana» (L-D), cada una role=img con su resumen y «Ver datos» con la tabla («Mes»/«%», «Día»/«%»)", async ({ page, api }) => {
     const name = `${prefix()}-constancia`;
     const today = todayMadrid();
     // 75 días con un patrón irregular; el primero (hace 74 días) es «Desde», a mitad de un mes.
@@ -735,9 +737,9 @@ test.describe("el historial con descripción, objetivo, ficha y constancia (crit
     await openHistory(page, id, name);
     await expect(h2(page, "Constancia")).toBeVisible();
 
-    // Lo esperado por mes: solo los meses que tocan [Desde, hoy]; los anteriores no están definidos por el criterio.
+    // Lo esperado por mes: los meses que tocan [Desde, hoy] (T44: solo esos se tabulan).
     const current = today.slice(0, 7);
-    const months = Array.from({ length: 12 }, (_, i) => shiftMonth(current, i - 11));
+    const months = Array.from({ length: 12 }, (_, i) => shiftMonth(current, i - 11)).filter((m) => m >= desde.slice(0, 7));
     const expectedMonths = new Map<string, number[]>();
     for (const month of months) {
       const from = `${month}-01` < desde ? desde : `${month}-01`;
@@ -753,13 +755,12 @@ test.describe("el historial con descripción, objetivo, ficha y constancia (crit
     await expect(byWeekday(page)).toHaveAccessibleName(/^Por día de la semana: .*\d\s?%/);
 
     const { months: monthRows, weekdays: weekdayRows } = await openData(page);
-    expect(monthRows, "12 filas, una por mes").toHaveLength(12);
+    expect(monthRows, `una fila por mes desde el de «Desde» (${months.join(", ")})`).toHaveLength(months.length);
     for (const month of months) {
       const label = new RegExp(`^${monthName(month)}( de)? ${month.slice(0, 4)}$`, "i");
       const row = monthRows.find(([m]) => label.test(m));
       expect(row, `la fila de ${monthName(month)} de ${month.slice(0, 4)} (filas: ${JSON.stringify(monthRows)})`).toBeDefined();
-      const want = expectedMonths.get(month);
-      if (!want) continue;
+      const want = expectedMonths.get(month)!;
       expect(row![1], `% de ${month}`).toMatch(new RegExp(`^(${want.join("|")})\\s?%?$`));
     }
 

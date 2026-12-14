@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { GENERIC_ERROR } from "@/lib/errors";
 
-export const GENERIC_ERROR = "No se pudo completar. Inténtalo de nuevo.";
+export { GENERIC_ERROR };
+
 const SHORT_PASSWORD = "La contraseña debe tener al menos 8 caracteres";
 
 // The object-level message covers a body that is not an object: zod's default is English.

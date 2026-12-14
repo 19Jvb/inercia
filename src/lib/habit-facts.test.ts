@@ -22,6 +22,11 @@ describe("habitFacts", () => {
     expect(habitFacts([], "2026-12-14", "2026-12-13", 7)).toEqual({ since: "2026-12-13", total: 0, rate: 0, best: null });
   });
 
+  it("solo cuenta hasta hoy: un día marcado «mañana» (margen de UTC+14) ni suma ni pasa el % de 100", () => {
+    expect(habitFacts(["2026-12-10", "2026-12-14"], "2026-12-10", "2026-12-13", 7)).toMatchObject({ total: 1, rate: 25 });
+    expect(habitFacts(["2026-12-13", "2026-12-14"], "2026-12-13", "2026-12-13", 7)).toMatchObject({ since: "2026-12-13", total: 1, rate: 100 });
+  });
+
   it("con objetivo < 7, la mejor racha en semanas", () => {
     const facts = habitFacts(["2026-11-30", "2026-12-01", "2026-12-07", "2026-12-08"], "2026-11-30", "2026-12-15", 2);
     expect(facts.best).toEqual({ length: 2, from: "2026-11-30", to: "2026-12-13" });
@@ -41,19 +46,22 @@ describe("bestRunText", () => {
 });
 
 describe("consistency", () => {
-  it("12 meses hasta el actual; sin dato antes de «Desde»; el primero y el actual, solo sus días de la ventana", () => {
+  it("los meses desde el de «Desde» hasta el actual; el primero y el actual, solo sus días de «Desde» a hoy", () => {
     // Desde el 2026-11-29 (domingo); hoy, el 2026-12-03 (jueves). Noviembre: 1 de 2 días; diciembre: 2 de 3.
     const { months, weekdays } = consistency(["2026-11-29", "2026-12-01", "2026-12-03"], "2026-11-29", "2026-12-03");
-    expect(months).toHaveLength(12);
-    expect(months[0]).toEqual({ month: "2026-01", rate: null });
-    expect(months.slice(0, 10).every((m) => m.rate === null)).toBe(true);
-    expect(months[10]).toEqual({ month: "2026-11", rate: 50 });
-    expect(months[11]).toEqual({ month: "2026-12", rate: 67 });
+    expect(months).toEqual([
+      { month: "2026-11", rate: 50 },
+      { month: "2026-12", rate: 67 },
+    ]);
     // L M X J V S D: lunes 30 (no), martes 1 (sí), miércoles 2 (no), jueves 3 (sí), domingo 29 (sí); viernes y sábado sin días.
     expect(weekdays).toEqual([0, 100, 0, 100, null, null, 100]);
   });
 
-  it("la ventana cruza el año y se corta en el día 1 del mes de hace 11 meses", () => {
+  it("creado este mes: un solo mes", () => {
+    expect(consistency(["2026-12-03"], "2026-12-02", "2026-12-03").months).toEqual([{ month: "2026-12", rate: 50 }]);
+  });
+
+  it("como mucho 12 meses: la ventana cruza el año y se corta en el día 1 del mes de hace 11 meses", () => {
     const { months, weekdays } = consistency(["2025-03-31", "2026-02-02"], "2025-01-01", "2026-02-02");
     expect(months.map((m) => m.month)).toEqual([
       "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08",
@@ -70,6 +78,31 @@ describe("consistency", () => {
     const { months } = consistency([...feb, "2028-02-01"], "2027-01-01", "2028-03-05");
     expect(months[10]).toEqual({ month: "2028-02", rate: 100 });
     expect(months[11]).toEqual({ month: "2028-03", rate: 0 });
+  });
+
+  it("un día marcado «mañana» no cuenta", () => {
+    expect(consistency(["2026-12-03", "2026-12-04"], "2026-12-03", "2026-12-03").months).toEqual([{ month: "2026-12", rate: 100 }]);
+  });
+
+  // Desde el jueves 2026-10-15; hoy, el jueves 2026-12-03. Martes: 20 y 27 oct, 10, 17 y 24 nov, 1 dic.
+  const weekly = ["2026-10-15", "2026-10-20", "2026-10-27", "2026-11-02", "2026-11-04", "2026-11-10", "2026-11-17", "2026-11-24", "2026-11-29", "2026-12-01"];
+
+  it("con objetivo < 7, cada mes contra los días esperados (objetivo × días contados / 7), hasta 100", () => {
+    const { months } = consistency(weekly, "2026-10-15", "2026-12-03", 3);
+    expect(months).toEqual([
+      { month: "2026-10", rate: 41 }, // 3 of 3 × 17 / 7
+      { month: "2026-11", rate: 47 }, // 6 of 3 × 30 / 7
+      { month: "2026-12", rate: 78 }, // 1 of 3 × 3 / 7
+    ]);
+    expect(consistency(["2026-12-01", "2026-12-02", "2026-12-03"], "2026-12-01", "2026-12-03", 2).months).toEqual([{ month: "2026-12", rate: 100 }]);
+  });
+
+  it("con objetivo < 7, los días de la semana son el reparto de los días marcados (suman 100)", () => {
+    expect(consistency(weekly, "2026-10-15", "2026-12-03", 3).weekdays).toEqual([10, 60, 10, 10, 0, 0, 10]);
+  });
+
+  it("con objetivo < 7 y sin días marcados, los días de la semana no tienen dato", () => {
+    expect(consistency([], "2026-12-01", "2026-12-03", 3).weekdays).toEqual([null, null, null, null, null, null, null]);
   });
 });
 
@@ -88,6 +121,18 @@ describe("monthlySummary y weekdaySummary", () => {
     expect(monthlySummary([{ month: "2026-11", rate: null }, { month: "2026-12", rate: 0 }])).toBe(
       "Por meses: mejor mes diciembre de 2026 con 0\u00a0%",
     );
+  });
+
+  it("con objetivo < 7, «Por meses» solo dice el mejor y «Por día de la semana» dice dónde cumples, sin «peor»", () => {
+    const months = [
+      { month: "2026-10", rate: 41 },
+      { month: "2026-11", rate: 47 },
+    ];
+    expect(monthlySummary(months, 3)).toBe("Por meses: mejor mes noviembre de 2026 con 47\u00a0%");
+    expect(weekdaySummary([10, 60, 10, 10, 0, 0, 10], 3)).toBe(
+      "Por día de la semana: dónde cumples: lunes 10\u00a0%, martes 60\u00a0%, miércoles 10\u00a0%, jueves 10\u00a0%, viernes 0\u00a0%, sábado 0\u00a0%, domingo 10\u00a0%",
+    );
+    expect(weekdaySummary([null, null, null, null, null, null, null], 3)).toBe("Por día de la semana: dónde cumples: sin datos");
   });
 
   it("por día de la semana, con los nombres completos", () => {

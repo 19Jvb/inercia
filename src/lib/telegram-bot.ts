@@ -31,6 +31,7 @@ import {
   lastTimeText,
   newRecord,
   parseSetLine,
+  SET_GONE,
   SET_LIMIT,
   todaysExercises,
 } from "@/lib/workout";
@@ -105,7 +106,6 @@ const EMPTY_LIST = "Aún no tienes hábitos. Crea el primero en la app o carga l
 const ASK_NAME = "Escribe el nombre del hábito nuevo.";
 const NO_PENDING_COLOR = "No hay ningún hábito por crear. Envía /nuevo.";
 const ASK_SETS = "Escribe cada serie en una línea: ejercicio, series x repeticiones y kg. Ejemplo: press banca 4x8 60";
-const SET_GONE = "Esa serie ya no está.";
 const DESCRIPTION_TOO_LONG_TEXT = `${DESCRIPTION_TOO_LONG}.`;
 // The palette's buttons, in the web's order.
 const COLOR_EMOJI = { red: "🔴", orange: "🟠", amber: "🟡", green: "🟢", blue: "🔵", violet: "🟣" } satisfies Record<

@@ -392,7 +392,9 @@ async function tonePixels(page: Page, color: Color) {
 // ================================================================ 1. Dónde y cuándo
 
 test.describe("dónde aparece (criterio 1)", () => {
-  test("sin ninguna serie: <details> cerrado con <summary> «Apuntar series» entre el calendario y «Ficha», sin «Progresión» ni «Récords»; al abrirlo, el formulario", async ({ page, api }) => {
+  // T44 (cambio de criterio, criterio 8): el plegado «Apuntar series» deja de ir entre el calendario y «Ficha» y pasa AL
+  // FINAL de la página, después de «Constancia», sin h2.
+  test("sin ninguna serie: <details> cerrado con <summary> «Apuntar series» al final, después de «Constancia» (y de sus «Ver datos»), sin h2 y sin «Series de hoy», «Progresión» ni «Récords»; al abrirlo, el formulario", async ({ page, api }) => {
     const name = `${prefix()}-vacio`;
     const id = await insertHabit(api, name);
     const today = todayMadrid();
@@ -402,15 +404,23 @@ test.describe("dónde aparece (criterio 1)", () => {
     expect(await details.evaluate((el) => el.tagName), "«Apuntar series» es el <summary> de un <details>").toBe("DETAILS");
     await expect(details, "plegado").not.toHaveAttribute("open", "");
     await expect(field(page, "Ejercicio"), "el formulario no se ve plegado").toBeHidden();
+    await expect(h2(page, SETS), "sin series, sin el h2 «Series de hoy»").toHaveCount(0);
+    await expect(details.locator("h2"), "el plegado no lleva h2").toHaveCount(0);
     await expect(h2(page, PROGRESSION)).toHaveCount(0);
     await expect(h2(page, RECORDS)).toHaveCount(0);
     await expect(chart(page)).toHaveCount(0);
+    await expect(dataSummaries(page), "los dos «Ver datos» de «Constancia»").toHaveCount(2);
     await expectOrder([
       ["calendario", h2(page, monthTitle(today))],
-      ["Apuntar series", foldSummary(page)],
       ["Ficha", h2(page, "Ficha")],
       ["Constancia", h2(page, "Constancia")],
+      ["el último «Ver datos» de «Constancia»", dataSummaries(page).last()],
+      ["Apuntar series", foldSummary(page)],
     ]);
+    const headingAfter = await foldSummary(page).evaluate((el) =>
+      [...document.querySelectorAll("h1, h2, h3")].some((h) => !el.parentElement!.contains(h) && el.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING),
+    );
+    expect(headingAfter, "nada con encabezado después del plegado: va al final").toBe(false);
     await foldSummary(page).click();
     await expect(details).toHaveAttribute("open", "");
     for (const label of ["Ejercicio", "Series", "Repeticiones", "Kg"]) await expect(field(page, label), label).toBeVisible();

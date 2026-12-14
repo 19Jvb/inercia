@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { habitStats, longestDailyRun, longestWeeklyRun, runCount, streakOf, weekCount, weeklyStreak, weekStart } from "@/lib/streak";
+import { goalRate, habitStats, longestDailyRun, longestWeeklyRun, runCount, streakOf, weekCount, weeklyGoal, weeklyStreak, weekStart } from "@/lib/streak";
 
 // T41: the weekly target. Weeks run Monday to Sunday; 2026-12-13 is a Sunday and 2026-12-14 a Monday.
 
@@ -129,5 +129,81 @@ describe("streakOf, runCount, weekCount y habitStats con objetivo", () => {
       ["Mejor racha", "2 semanas"],
       ["Esta semana", "1/3"],
     ]);
+  });
+});
+
+// T44: the one weekly rule behind «Semanas cumplidas», «Constancia», the card and the board.
+describe("weeklyGoal", () => {
+  // «Desde» on Thursday 2026-11-05 (week of 11-02); today Wednesday 2026-12-16 (week of 12-14). Target 3: weeks 11-02 (3),
+  // 11-09 (3), 11-16 (1), 11-23 (0), 11-30 (4) and 12-07 (2); this week, 1 so far.
+  const example = [
+    "2026-11-05", "2026-11-06", "2026-11-07",
+    "2026-11-09", "2026-11-10", "2026-11-11",
+    "2026-11-16",
+    "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03",
+    "2026-12-07", "2026-12-08",
+    "2026-12-14",
+  ];
+
+  it("cuenta las semanas desde la de «Desde» (a mitad de semana) hasta la pasada; la en curso sin cumplir no cuenta", () => {
+    expect(weeklyGoal(example, "2026-11-05", "2026-12-16", 3)).toEqual({ met: 3, total: 6, thisWeek: 1, done: false });
+  });
+
+  it("la semana en curso suma a las dos cifras en cuanto se cumple", () => {
+    expect(weeklyGoal([...example, "2026-12-15", "2026-12-16"], "2026-11-05", "2026-12-16", 3)).toEqual({ met: 4, total: 7, thisWeek: 3, done: true });
+  });
+
+  it("un día marcado «mañana» (el margen de UTC+14) no cuenta", () => {
+    expect(weeklyGoal([...example, "2026-12-15", "2026-12-17"], "2026-11-05", "2026-12-16", 3)).toEqual({ met: 3, total: 6, thisWeek: 2, done: false });
+    expect(weeklyGoal(["2026-12-14"], "2026-12-13", "2026-12-13", 1)).toEqual({ met: 0, total: 0, thisWeek: 0, done: false });
+  });
+
+  it("domingo y lunes son de semanas distintas: «Desde» un domingo cuenta esa semana entera", () => {
+    expect(weeklyGoal(["2026-12-13"], "2026-12-13", "2026-12-14", 1)).toEqual({ met: 1, total: 1, thisWeek: 0, done: false });
+    expect(weeklyGoal(["2026-12-13", "2026-12-14"], "2026-12-13", "2026-12-14", 1)).toEqual({ met: 2, total: 2, thisWeek: 1, done: true });
+  });
+
+  it("la semana que cruza el año cuenta como una", () => {
+    const days = ["2025-12-30", "2026-01-02", "2026-01-05", "2026-01-12"];
+    expect(weeklyGoal(days, "2025-12-31", "2026-01-12", 2)).toEqual({ met: 1, total: 2, thisWeek: 1, done: false });
+  });
+
+  it("las semanas del cambio de horario en Madrid cuentan sus 7 días", () => {
+    expect(weeklyGoal(["2026-03-23", "2026-03-29", "2026-03-30", "2026-04-01"], "2026-03-23", "2026-04-01", 2)).toEqual({ met: 2, total: 2, thisWeek: 2, done: true });
+    expect(weeklyGoal(["2026-10-19", "2026-10-25"], "2026-10-19", "2026-10-28", 2)).toEqual({ met: 1, total: 1, thisWeek: 0, done: false });
+  });
+
+  it("la primera semana en curso: nada que contar hasta que se cumple", () => {
+    expect(weeklyGoal([], "2026-12-16", "2026-12-16", 3)).toEqual({ met: 0, total: 0, thisWeek: 0, done: false });
+    expect(weeklyGoal(["2026-12-16"], "2026-12-16", "2026-12-16", 1)).toEqual({ met: 1, total: 1, thisWeek: 1, done: true });
+  });
+
+  it("vacío, duplicados y desordenados", () => {
+    expect(weeklyGoal([], "2026-12-01", "2026-12-16", 3)).toEqual({ met: 0, total: 2, thisWeek: 0, done: false });
+    expect(weeklyGoal(["2026-12-09", "2026-12-08", "2026-12-08"], "2026-12-07", "2026-12-16", 2)).toEqual({ met: 1, total: 1, thisWeek: 0, done: false });
+    expect(weeklyGoal(["2026-12-09", "2026-12-09"], "2026-12-07", "2026-12-16", 2)).toEqual({ met: 0, total: 1, thisWeek: 0, done: false });
+  });
+
+  it("weeklyStreak tampoco cuenta los días de «mañana»", () => {
+    expect(weeklyStreak(["2026-12-14", "2026-12-17"], "2026-12-16", 2)).toEqual({ current: 0, best: 0, thisWeek: 1 });
+    expect(longestWeeklyRun(["2026-12-14", "2026-12-17"], "2026-12-16", 2)).toBeNull();
+  });
+});
+
+describe("goalRate", () => {
+  it("el % de los días esperados (objetivo × días / 7) que se cumplieron, hasta 100", () => {
+    expect(goalRate(3, 7, 3)).toBe(100);
+    expect(goalRate(2, 7, 3)).toBe(67);
+    expect(goalRate(5, 7, 3)).toBe(100);
+    expect(goalRate(13, 31, 3)).toBe(98);
+    expect(goalRate(6, 30, 3)).toBe(47);
+    expect(goalRate(0, 30, 1)).toBe(0);
+  });
+
+  it("con objetivo 7 es la parte de los días marcados", () => {
+    expect(goalRate(2, 3, 7)).toBe(67);
+    expect(goalRate(1, 31, 7)).toBe(3);
+    expect(goalRate(1, 2, 7)).toBe(50);
+    expect(goalRate(29, 29, 7)).toBe(100);
   });
 });

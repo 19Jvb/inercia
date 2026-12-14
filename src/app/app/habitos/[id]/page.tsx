@@ -8,11 +8,11 @@ import { fetchAll, PAGE_SIZE } from "@/lib/fetch-all";
 import { HabitRef, HABITS_HEADING_ID } from "@/lib/habits";
 import { createClient } from "@/lib/supabase/server";
 import { userTimeZone, userToday } from "@/lib/user-today";
-import type { WorkoutSet } from "@/lib/workout";
+import { historySets, type WorkoutSet } from "@/lib/workout-figures";
 import { HabitListNotice } from "../../habit-forms";
 import { HabitGone, HabitHistory } from "./habit-history";
 import { HabitInsights } from "./habit-insights";
-import { WorkoutSets } from "./workout-sets";
+import { SetsShortcut, WorkoutSets } from "./workout-sets";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -63,7 +63,10 @@ export default async function HistoryPage({ params, searchParams }: Props) {
   const { id } = await params;
   const { mes } = await searchParams;
   const [{ habit, failed }, today, timeZone] = await Promise.all([loadHabit(id), userToday(), userTimeZone()]);
-  const [days, sets] = habit ? await Promise.all([loadDays(habit.id), loadSets(habit.id)]) : [null, null];
+  const [days, allSets] = habit ? await Promise.all([loadDays(habit.id), loadSets(habit.id)]) : [null, null];
+  // The browser gets today's sets and only the earlier ones that decide a figure, not the whole history; those go
+  // without their id, which only a delete uses (and only today's sets can be deleted).
+  const sets = allSets && historySets(allSets, today).map((set) => (set.day < today ? { ...set, id: "" } : set));
   const month = shownMonth(typeof mes === "string" ? mes : undefined, today);
 
   return (
@@ -88,23 +91,30 @@ export default async function HistoryPage({ params, searchParams }: Props) {
                 {habit.name}
               </h1>
             }
+            shortcut={sets?.length ? <SetsShortcut /> : null}
           >
             <MonthNav id={habit.id} month={month} today={today} />
           </HabitHistory>
-          {sets ? (
-            <WorkoutSets habitId={habit.id} sets={sets} today={today} color={habit.color} />
-          ) : (
-            <p role="alert" className="font-medium text-aviso">
-              No se pudieron cargar las series. Recarga la página para intentarlo de nuevo.
-            </p>
-          )}
-          <HabitInsights
-            days={days}
-            created={dayIn(habit.created_at, timeZone)}
-            today={today}
-            target={habit.weekly_target}
-            color={habit.color}
-          />
+          {/* With sets they go right below the calendar; without, their fold goes at the end. Keyed, so logging the
+              first set moves the same form up instead of mounting a new one. */}
+          {[
+            sets === null ? (
+              <p key="sets-error" role="alert" className="font-medium text-aviso">
+                No se pudieron cargar las series. Recarga la página para intentarlo de nuevo.
+              </p>
+            ) : sets.length ? (
+              <WorkoutSets key="sets" habitId={habit.id} sets={sets} today={today} color={habit.color} />
+            ) : null,
+            <HabitInsights
+              key="insights"
+              days={days}
+              created={dayIn(habit.created_at, timeZone)}
+              today={today}
+              target={habit.weekly_target}
+              color={habit.color}
+            />,
+            sets?.length === 0 ? <WorkoutSets key="sets" habitId={habit.id} sets={sets} today={today} color={habit.color} /> : null,
+          ]}
         </HabitListNotice>
       ) : habit === null && !failed ? (
         <HabitGone />

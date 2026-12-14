@@ -1,17 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { GENERIC_ERROR } from "@/lib/auth";
 import {
+  doubtfulWeight,
+  doubtText,
   exercises,
   groupRuns,
   groupText,
   lastTimeText,
   NewSets,
   newRecord,
+  newRecordRow,
   parseKg,
   parseSetLine,
   progression,
   progressionStart,
   progressionSummary,
+  recordStands,
   records,
   SET_LIMIT,
   setsErrorMessage,
@@ -384,5 +388,55 @@ describe("lastTimeText", () => {
     expect(lastTimeText({ day: "2025-12-31", groups: groupRuns([set("2025-12-31", "Fondos", 12, 0)]) })).toBe(
       "La última vez, el 31 de diciembre de 2025: 1 × 12 · peso corporal",
     );
+  });
+});
+
+describe("newRecordRow and recordStands", () => {
+  const before = [set("2026-12-06", "Press banca", 8, 60)];
+
+  it("the record beaten, as a row; null when nothing is beaten", () => {
+    expect(newRecordRow(before, [set(TODAY, "Press banca", 8, 62.5)])).toMatchObject({ label: "Peso máximo", value: 62.5 });
+    expect(newRecordRow(before, [set(TODAY, "Press banca", 8, 60)])).toBeNull();
+  });
+
+  it("a record stands while some set still reaches it", () => {
+    const row = newRecordRow(before, [set(TODAY, "Press banca", 8, 65)])!;
+    expect(recordStands([...before, set(TODAY, "Press banca", 8, 62.5)], row)).toBe(false);
+    expect(recordStands([...before, set(TODAY, "Press banca", 8, 65)], row)).toBe(true);
+    expect(recordStands([...before, set(TODAY, "Press banca", 8, 70)], row)).toBe(true);
+    expect(recordStands([], row)).toBe(false);
+  });
+});
+
+describe("doubtfulWeight and doubtText", () => {
+  const press = [set("2026-12-08", "Press banca", 8, 62.5)];
+
+  it("more than 1,5 × the heaviest earlier set is doubtful; the limit itself is not", () => {
+    expect(doubtfulWeight(press, "Press banca", 93.75)).toBeNull();
+    expect(doubtfulWeight(press, "Press banca", 93.76)).toEqual({ max: 62.5, name: "Press banca" });
+    expect(doubtfulWeight([set(TODAY, "Curl", 10, 0.1)], "Curl", 0.15)).toBeNull();
+    expect(doubtfulWeight([set(TODAY, "Curl", 10, 0.1)], "Curl", 0.16)).toEqual({ max: 0.1, name: "Curl" });
+  });
+
+  it("any earlier day counts, today too, and the heaviest is not always the last", () => {
+    const sets = [set("2026-12-01", "Remo", 10, 50), set(TODAY, "Remo", 10, 40)];
+    expect(doubtfulWeight(sets, "Remo", 75)).toBeNull();
+    expect(doubtfulWeight(sets, "Remo", 76)).toEqual({ max: 50, name: "Remo" });
+  });
+
+  it("the exercise without case; named as its most recent set; other exercises do not count", () => {
+    const sets = [set("2026-12-08", "press banca", 8, 60), set("2026-12-10", "Remo", 10, 200), set("2026-12-11", "Press Banca", 8, 50)];
+    expect(doubtfulWeight(sets, "PRESS BANCA", 100)).toEqual({ max: 60, name: "Press Banca" });
+  });
+
+  it("nothing to compare with: no earlier sets, or only bodyweight ones; bodyweight is never doubtful", () => {
+    expect(doubtfulWeight([], "Peso muerto", 300)).toBeNull();
+    expect(doubtfulWeight(times(3, "2026-12-11", "Dominadas", 10, 0), "Dominadas", 20)).toBeNull();
+    expect(doubtfulWeight(press, "Press banca", 0)).toBeNull();
+  });
+
+  it("the question, with Spanish numbers", () => {
+    expect(doubtText(100, { max: 60, name: "Press banca" })).toBe("¿100 kg? Tu máximo en Press banca es 60 kg.");
+    expect(doubtText(93.76, { max: 62.5, name: "Press banca" })).toBe("¿93,76 kg? Tu máximo en Press banca es 62,5 kg.");
   });
 });

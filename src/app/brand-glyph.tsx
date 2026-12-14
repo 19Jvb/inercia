@@ -42,7 +42,8 @@ function TrackLines() {
 }
 
 // Every page but the landing: the scoreboard plate with the name in tiza and, below, the track lines. On the auth
-// pages the name is the way home; `children` is what goes on its right (the account in /app).
+// pages the name is the way home; `children` is what goes on its right (the account in /app), or below it where both
+// do not fit (a phone at 320 px or the text at 200 %).
 export function SiteHeader({ home = false, children }: { home?: boolean; children?: ReactNode }) {
   const brand = "inline-flex min-h-11 items-center gap-2 font-display text-2xl font-bold tracking-wide";
   const name = (
@@ -54,7 +55,7 @@ export function SiteHeader({ home = false, children }: { home?: boolean; childre
 
   return (
     <header className="bg-tinta text-tiza">
-      <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-3 py-1.5 sm:px-4">
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-1.5 sm:px-4">
         {home ? (
           <Link href="/" className={`${brand} rounded-[3px] px-1 focus-visible:outline-2 focus-visible:outline-offset-2 ${inkFocusRing}`}>
             {name}

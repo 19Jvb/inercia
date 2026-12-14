@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { Spinner } from "@/app/spinner";
 import { buttonBase, inkFocusRing } from "@/app/ui";
-import { GENERIC_ERROR } from "@/lib/auth";
+import { GENERIC_ERROR } from "@/lib/errors";
 import { withFallback } from "@/lib/with-fallback";
 import { signOut } from "./actions";
 

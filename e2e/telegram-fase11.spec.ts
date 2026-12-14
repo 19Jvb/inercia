@@ -445,7 +445,8 @@ function statLines(r: Pick<BotHabit, "days" | "today" | "weekly_target">) {
   return [`Racha actual: ${weeks(w.current)}`, `Mejor racha: ${weeks(w.best)}`, `Esta semana: ${w.thisWeek}/${r.weekly_target}`];
 }
 const listBlock = (r: BotHabit) => [r.name, ...statLines(r)].join("\n");
-const menuText = (r: BotHabit) => [r.name, ...(r.description ? [r.description] : []), ...statLines(r)].join("\n");
+/** Arbitraje del hueco 5: el bot muestra la descripción aplanada (cualquier secuencia de espacios en blanco → un espacio). */
+const menuText = (r: BotHabit) => [r.name, ...(r.description ? [r.description.replace(/\s+/g, " ")] : []), ...statLines(r)].join("\n");
 
 const rowTexts = (body: Body) => keyboard(body).map((row) => row.map((b) => b.text));
 const isMenu = (body: Body) => JSON.stringify(rowTexts(body)) === JSON.stringify(MENU_ROWS);
@@ -714,6 +715,18 @@ test.describe("T43: «📝 Descripción» (criterio 4)", () => {
     await expectNoticeThenMenu(chat, from, DESC_SAVED, await habitRow(chat, id));
   });
 
+  test("S-1 (T43-r2a): una descripción con saltos de línea guardada desde fuera del bot (la web, por la API) se muestra aplanada en una línea en el menú; la lista sigue sin mostrarla", async ({ request, api }) => {
+    const name = `e2e-${Date.now()}-saltos`;
+    const id = await insertHabit(api, { name, description: "Lunes: pierna\n\nMiércoles:   empuje" });
+    expect((await stored(api, id))?.description, "la BD la guarda con saltos").toBe("Lunes: pierna\n\nMiércoles:   empuje");
+    const chat = await linkChat(request, api);
+    const { body, messageId } = await openList(request, chat);
+    expect(plain(body.text)).not.toContain("Lunes");
+    const menu = await (await press(request, chat, `h:${id}`, messageId)).edit();
+    expect(linesOf(menu).slice(0, 2)).toEqual([name, "Lunes: pierna Miércoles: empuje"]);
+    expectMenu(menu, await habitRow(chat, id));
+  });
+
   test("«-» borra la descripción: «Descripción borrada.» y el menú sin ella", async ({ request, api }) => {
     const name = `e2e-${Date.now()}-borrar-desc`;
     const id = await insertHabit(api, { name, description: "Una descripción que sobra" });
@@ -941,6 +954,9 @@ test.describe("T43: «🏋️ Series» (criterio 5)", () => {
     const help = plain((await ask(request, chat, "/ayuda")).text);
     expect(plain((await ask(request, chat, "Press banca 1x8 60")).text), "ya no se apunta").toBe(help);
     expect(await setsOf(api, id)).toHaveLength(1);
+    // Arbitraje T43-r2: tras «✅ Terminar», «↩️ Deshacer la última» ya no borra: «Esa serie ya no está.».
+    await tapSays(request, chat, dataOf(body, UNDO), messageIdOf(body), UNDO_GONE);
+    expect(await setsOf(api, id), "la serie sigue").toHaveLength(1);
   });
 
   test("«✅ Terminar» de la instrucción (antes de apuntar nada) también termina y vuelve al menú", async ({ request, api }) => {

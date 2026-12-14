@@ -5,7 +5,6 @@ import { DemoButton } from "@/app/demo-form";
 import { ProductPreview } from "@/app/product-preview";
 import { TelegramPreview } from "@/app/telegram-preview";
 import { buttonBase, primaryColors } from "@/app/ui";
-import { VelodromeArt } from "@/app/velodrome-art";
 import { VelodromeStage } from "@/app/velodrome-stage";
 
 // The description is the root layout's.
@@ -25,7 +24,7 @@ export default function Home() {
   return (
     <main className="flex flex-1 flex-col">
       <div className="relative">
-        <VelodromeStage art={<VelodromeArt />} />
+        <VelodromeStage />
 
         <section className={`relative flex min-h-svh flex-col overflow-x-clip pt-24 pb-8 sm:pt-12 sm:pb-12 ${column}`}>
           <h1 className="text-halo flex items-end gap-[0.12em] font-display text-[clamp(5.5rem,min(17vw,24svh),13rem)] leading-[0.78] font-extrabold text-tinta">
